@@ -82,7 +82,7 @@ export function PublishProductsSection() {
 							description={product.descripcion}
 							price={product.estado}
 							onActionPress={() =>
-								router.push({ pathname: "/productdetails", params: { id: String(product.id) } })
+								router.push({ pathname: "/product/[id]", params: { id: String(product.id) } })
 							}
 							style={styles.card}
 						/>

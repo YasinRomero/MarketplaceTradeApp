@@ -41,6 +41,15 @@ const requestTabs: { id: RequestTabId; label: string }[] = [
 // Los ids de db.json pueden ser numéricos o alfanuméricos: siempre se comparan como texto.
 const sameId = (first: ApiId | undefined, second: ApiId | undefined) => String(first) === String(second);
 
+// Limpieza defensiva: descarta caracteres inválidos heredados en ids ya guardados (ej. "1)" → "1").
+const sanitizeProductId = (productId: ApiId): string => {
+	const cleanId = String(productId).trim().replace(/[^A-Za-z0-9_-]/g, "");
+	if (cleanId !== String(productId)) {
+		logger.warn(`Request product id sanitized: guardado="${productId}", corregido="${cleanId}"`);
+	}
+	return cleanId;
+};
+
 export default function RequestsScreen() {
 	const router = useRouter();
 	const { width } = useWindowDimensions();
@@ -87,10 +96,11 @@ export default function RequestsScreen() {
 
 				const sentCount = loadedRequests.filter((request) =>
 					sameId(request.usuarioSolicitanteId, currentUser.id),
-				).length;
-				const receivedCount = loadedRequests.filter((request) => {
+				).length;				const receivedCount = loadedRequests.filter((request) => {
 					if (sameId(request.usuarioSolicitanteId, currentUser.id)) return false;
-					const target = loadedProducts.find((product) => sameId(product.id, request.productoSolicitadoId));
+					const target = loadedProducts.find((product) =>
+						sameId(product.id, sanitizeProductId(request.productoSolicitadoId)),
+					);
 					return Boolean(target && sameId(target.usuarioId, currentUser.id));
 				}).length;
 				logger.info(`Exchange requests loaded: total=${loadedRequests.length}, enviadas=${sentCount}, recibidas=${receivedCount}`);
@@ -109,19 +119,60 @@ export default function RequestsScreen() {
 		};
 	}, [currentUser]);
 
+	// I09/F-11: si una solicitud referencia un producto que el catálogo no trajo, se consulta directo
+	// a /productos para que la tarjeta muestre el nombre real y nunca "Producto #id".
+	useEffect(() => {
+		if (!isHydrated || !isAuthenticated) return;
+
+		const missingTitleIds = new Set<string>();
+		for (const request of requests) {
+			for (const rawId of [request.productoSolicitadoId, request.productoOfrecidoId]) {
+				const productId = sanitizeProductId(rawId);
+				if (!productId) continue;
+				if (!products.some((product) => sameId(product.id, productId))) missingTitleIds.add(productId);
+			}
+		}
+
+		if (missingTitleIds.size === 0) return;
+
+		let isActive = true;
+		const loadMissingTitles = async () => {
+			logger.info(`Resolving product names missing from catalog for request cards: cantidad=${missingTitleIds.size}`);
+			for (const productId of missingTitleIds) {
+				try {
+					const fallbackProduct = await Api<ProductOption>(`/productos/${encodeURIComponent(productId)}`);
+					if (!isActive) return;
+					setProducts((current) =>
+						current.some((product) => sameId(product.id, productId)) ? current : [...current, fallbackProduct],
+					);
+					logger.info(`Request product name resolved: producto=${productId}, titulo=${fallbackProduct.titulo}`);
+				} catch (titleError) {
+					logger.error(`Failed to resolve request product name: producto=${productId}`, titleError);
+				}
+			}
+		};
+
+		void loadMissingTitles();
+		return () => {
+			isActive = false;
+		};
+	}, [requests, products, isAuthenticated, isHydrated]);
+
 	if (!isHydrated || !isAuthenticated) return null;
 
-	const productTitles = (productId: ApiId) =>
-		products.find((product) => sameId(product.id, productId))?.titulo ?? `Producto #${productId}`;
+	const productTitles = (productId: ApiId) => {
+		const cleanId = sanitizeProductId(productId);
+		return products.find((product) => sameId(product.id, cleanId))?.titulo ?? `Producto #${cleanId}`;
+	};
 
 	// I09: solicitudes enviadas (soy solicitante) y recibidas (soy propietario del producto solicitado).
 	const visibleRequests = currentUser
 		? requests.filter((request) => {
-			if (selectedTab === "enviadas") return sameId(request.usuarioSolicitanteId, currentUser.id);
-
-			if (sameId(request.usuarioSolicitanteId, currentUser.id)) return false;
-			const targetProduct = products.find((product) => sameId(product.id, request.productoSolicitadoId));
-			return Boolean(targetProduct && sameId(targetProduct.usuarioId, currentUser.id));
+			if (selectedTab === "enviadas") return sameId(request.usuarioSolicitanteId, currentUser.id);				if (sameId(request.usuarioSolicitanteId, currentUser.id)) return false;
+				const targetProduct = products.find((product) =>
+					sameId(product.id, sanitizeProductId(request.productoSolicitadoId)),
+				);
+				return Boolean(targetProduct && sameId(targetProduct.usuarioId, currentUser.id));
 		})
 		: [];
 
@@ -145,7 +196,9 @@ export default function RequestsScreen() {
 		setActionError(null);
 		setSuccess(null);
 
-		const targetProduct = products.find((product) => sameId(product.id, request.productoSolicitadoId));
+		const targetProduct = products.find((product) =>
+			sameId(product.id, sanitizeProductId(request.productoSolicitadoId)),
+		);
 		if (!targetProduct || !sameId(targetProduct.usuarioId, currentUser.id)) {
 			setActionError("Solo el propietario del producto solicitado puede gestionar esta solicitud.");
 			logger.warn(`Request management rejected because the current user does not own the requested product: solicitud=${request.id}`);
@@ -237,7 +290,12 @@ export default function RequestsScreen() {
 										{selectedTab === "enviadas" ? (
 											<Pressable
 												accessibilityRole="button"
-												onPress={() => router.push({ pathname: "/productdetails", params: { id: String(request.productoSolicitadoId) } })}
+												onPress={() =>
+												router.push({
+													pathname: "/product/[id]",
+													params: { id: sanitizeProductId(request.productoSolicitadoId) },
+												})
+											}
 												style={styles.chatButton}
 											>
 												<Text style={styles.chatButtonText}>Ver producto solicitado</Text>
@@ -260,13 +318,16 @@ export default function RequestsScreen() {
 														</ButtonOutline>
 													</>
 												)}
-												<ButtonOutline
-													onPress={() =>
-														router.push({ pathname: "/productdetails", params: { id: String(request.productoOfrecidoId) } })
-													}
-												>
-													Ver producto ofrecido
-												</ButtonOutline>
+										<ButtonOutline
+											onPress={() =>
+												router.push({
+													pathname: "/product/[id]",
+													params: { id: sanitizeProductId(request.productoOfrecidoId) },
+												})
+											}
+										>
+											{`Ver: ${productTitles(request.productoOfrecidoId)}`}
+										</ButtonOutline>
 											</View>
 										)}
 									</View>

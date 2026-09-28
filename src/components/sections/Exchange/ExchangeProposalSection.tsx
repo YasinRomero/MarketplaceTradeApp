@@ -148,11 +148,14 @@ export function ExchangeProposalSection({ productId, style }: ExchangeProposalSe
 	}, [selectedOfferedProduct]);
 
 	const handleSelectOfferedProduct = (option: string) => {
-		const match = option.match(/#(.+)$/);
+		// La etiqueta tiene el formato "Título (#id)": se captura el id sin el paréntesis de cierre.
+		const match = option.match(/\(#([^)]+)\)\s*$/);
 		if (!match) return;
-		setOfferedProductId(match[1]);
+		const selectedId = match[1].trim();
+		setOfferedProductId(selectedId);
 		setError(null);
 		setSuccess(null);
+		logger.info(`Offered product selected for exchange proposal: producto=${selectedId}`);
 	};
 
 	const handleSubmitProposal = async () => {

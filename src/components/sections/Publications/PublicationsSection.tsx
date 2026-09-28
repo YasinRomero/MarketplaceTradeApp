@@ -136,7 +136,7 @@ export function PublicationsSection({ style }: PublicationsSectionProps) {
 									<Text style={styles.title}>{product.titulo}</Text>
 									<Text style={styles.description}>{product.descripcion}</Text>
 									<View style={styles.actions}>
-										<ButtonOutline onPress={() => router.push({ pathname: "/productdetails", params: { id: String(product.id) } })}>Ver</ButtonOutline>
+										<ButtonOutline onPress={() => router.push({ pathname: "/product/[id]", params: { id: String(product.id) } })}>Ver</ButtonOutline>
 										{product.estaVisible && <ButtonRounded onPress={() => router.push({ pathname: "/publish", params: { productId: String(product.id) } })}>Editar</ButtonRounded>}
 										{product.estaVisible && <ButtonOutline disabled={hidingProductId !== null} onPress={() => handleHide(product)}>{String(hidingProductId) === String(product.id) ? "Ocultando..." : "Ocultar"}</ButtonOutline>}
 									</View>
