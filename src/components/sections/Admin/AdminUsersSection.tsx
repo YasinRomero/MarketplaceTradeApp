@@ -66,7 +66,9 @@ export function AdminUsersSection() {
 				if (isActive) setIsLoading(false);
 			}
 		};
-		void loadUsers();
+
+		loadUsers();
+
 		return () => {
 			isActive = false;
 		};

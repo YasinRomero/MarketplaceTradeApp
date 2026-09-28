@@ -48,7 +48,9 @@ export function PublishProductsSection() {
 				if (isActive) setIsLoading(false);
 			}
 		};
-		void loadRecentProducts();
+
+		loadRecentProducts();
+
 		return () => {
 			isActive = false;
 		};
@@ -81,8 +83,7 @@ export function PublishProductsSection() {
 									? { uri: firstImageByProduct[String(product.id)].url }
 									: undefined
 							}
-							primaryBadge="Intercambio"
-							secondaryBadge={siteNames[String(product.sedeId)] ?? "Sede institucional"}
+							primaryBadge={siteNames[String(product.sedeId)] ?? "Sede institucional"}
 							span={categoryNames[String(product.categoriaId)] ?? "General"}
 							title={product.titulo}
 							description={product.descripcion}
@@ -112,9 +113,34 @@ const styles = StyleSheet.create({
 		borderBottomWidth: 1,
 		borderColor: colors.border.default,
 	},
-	container: { width: "100%", maxWidth: 1216, alignSelf: "center", gap: 40 },
-	grid: { width: "100%", flexDirection: "row", alignItems: "flex-start", gap: spacing.xl },
-	mobileGrid: { flexDirection: "column", alignItems: "center" },
-	card: { flex: 1, maxWidth: 380 },
-	footerAction: { width: "100%", alignItems: "center", paddingTop: spacing.sm },
+
+	container: {
+		width: "100%",
+		maxWidth: 1216,
+		alignSelf: "center",
+		gap: 40,
+	},
+
+	grid: {
+		width: "100%",
+		flexDirection: "row",
+		alignItems: "flex-start",
+		gap: spacing.xl,
+	},
+
+	mobileGrid: {
+		flexDirection: "column",
+		alignItems: "center",
+	},
+
+	card: {
+		flex: 1,
+		maxWidth: 380,
+	},
+
+	footerAction: {
+		width: "100%",
+		alignItems: "center",
+		paddingTop: spacing.sm,
+	},
 });

@@ -62,7 +62,9 @@ export function PublicationsSection({ style }: PublicationsSectionProps) {
 				if (isActive) setIsLoading(false);
 			}
 		};
-		void loadOwnedProducts();
+
+		loadOwnedProducts();
+
 		return () => {
 			isActive = false;
 		};

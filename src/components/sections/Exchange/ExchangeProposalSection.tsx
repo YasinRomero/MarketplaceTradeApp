@@ -109,7 +109,8 @@ export function ExchangeProposalSection({ productId, style }: ExchangeProposalSe
 			}
 		};
 
-		void loadProposalContext();
+		loadProposalContext();
+
 		return () => {
 			isActive = false;
 		};
@@ -360,13 +361,44 @@ const styles = StyleSheet.create({
 		paddingBottom: spacing["2xl"],
 		backgroundColor: colors.background.page,
 	},
-	mobileSection: { paddingTop: spacing.lg, paddingHorizontal: spacing.lg },
-	container: { width: "100%", maxWidth: 1232, alignSelf: "center", gap: spacing.lg },
-	columns: { width: "100%", flexDirection: "row", alignItems: "flex-start", gap: spacing["2xl"] },
-	mobileColumns: { flexDirection: "column" },
-	formColumn: { flex: 1, minWidth: 0 },
-	previewColumn: { width: 390, maxWidth: "100%" },
-	mobilePreviewColumn: { width: "100%" },
+
+	mobileSection: {
+		paddingTop: spacing.lg,
+		paddingHorizontal: spacing.lg,
+	},
+
+	container: {
+		width: "100%",
+		maxWidth: 1232,
+		alignSelf: "center",
+		gap: spacing.lg,
+	},
+
+	columns: {
+		width: "100%",
+		flexDirection: "row",
+		alignItems: "flex-start",
+		gap: spacing["2xl"],
+	},
+
+	mobileColumns: {
+		flexDirection: "column",
+	},
+
+	formColumn: {
+		flex: 1,
+		minWidth: 0,
+	},
+
+	previewColumn: {
+		width: 390,
+		maxWidth: "100%",
+	},
+
+	mobilePreviewColumn: {
+		width: "100%",
+	},
+
 	card: {
 		width: "100%",
 		padding: spacing.xl,
@@ -376,6 +408,7 @@ const styles = StyleSheet.create({
 		borderColor: colors.border.default,
 		borderRadius: radius.xl,
 	},
+
 	cardTitle: {
 		fontFamily: typography.family,
 		fontSize: typography.size.md,
@@ -388,24 +421,37 @@ const styles = StyleSheet.create({
 		fontWeight: typography.weight.semibold,
 		color: colors.text.primary,
 	},
+
 	detail: {
 		fontFamily: typography.family,
 		fontSize: typography.size.sm,
 		lineHeight: typography.lineHeight.lg,
 		color: colors.text.secondary,
 	},
-	actions: { width: "100%", gap: spacing.sm, marginTop: spacing.sm },
-	previewBadges: { flexDirection: "row", gap: spacing.sm },
+
+	actions: {
+		width: "100%",
+		gap: spacing.sm,
+		marginTop: spacing.sm,
+	},
+
+	previewBadges: {
+		flexDirection: "row",
+		gap: spacing.sm,
+	},
+
 	previewImage: {
 		width: "100%",
 		height: 180,
 		borderRadius: radius.lg,
 	},
+
 	previewImagePlaceholder: {
 		alignItems: "center",
 		justifyContent: "center",
 		backgroundColor: colors.background.subtle,
 	},
+
 	offeredPreview: {
 		width: "100%",
 		gap: spacing.sm,
@@ -413,6 +459,7 @@ const styles = StyleSheet.create({
 		borderTopWidth: 1,
 		borderTopColor: colors.border.default,
 	},
+
 	offeredPreviewImage: {
 		width: "100%",
 		height: 140,

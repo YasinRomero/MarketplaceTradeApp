@@ -106,7 +106,9 @@ export function ProductDetailSection({
 				if (isActive) setIsLoading(false);
 			}
 		};
-		void loadProduct();
+
+		loadProduct();
+
 		return () => {
 			isActive = false;
 		};
@@ -131,15 +133,18 @@ export function ProductDetailSection({
 			onPrimaryAction();
 			return;
 		}
+
 		if (!currentUser) {
 			router.push("/auth");
 			return;
 		}
+
 		// F-10: el propietario no puede proponer intercambio sobre su propia publicación.
 		if (isOwner) {
 			setProposalMessage("Esta publicación es tuya: no puedes proponer un intercambio sobre ella.");
 			return;
 		}
+
 		// F-10: derivar al formulario de propuesta llevando el producto solicitado.
 		router.push({ pathname: "/request/proponer", params: { productId: String(product.id) } });
 	};
@@ -232,13 +237,52 @@ const styles = StyleSheet.create({
 		paddingBottom: spacing["2xl"],
 		backgroundColor: colors.background.page,
 	},
-	mobileSection: { paddingTop: spacing.lg, paddingHorizontal: spacing.lg },
-	content: { width: "100%", maxWidth: 1232, alignSelf: "center", gap: spacing.lg },
-	columns: { width: "100%", flexDirection: "row", alignItems: "flex-start", gap: spacing["2xl"] },
-	mobileColumns: { flexDirection: "column" },
-	mainColumn: { flex: 1, minWidth: 0, gap: spacing.xl },
-	sideColumn: { width: 390, maxWidth: "100%", gap: spacing.xl },
-	mobileSideColumn: { width: "100%" },
-	message: { padding: spacing["2xl"], textAlign: "center" },
-	messageContainer: { padding: spacing["2xl"] },
+
+	mobileSection: {
+		paddingTop: spacing.lg,
+		paddingHorizontal: spacing.lg,
+	},
+
+	content: {
+		width: "100%",
+		maxWidth: 1232,
+		alignSelf: "center",
+		gap: spacing.lg,
+	},
+
+	columns: {
+		width: "100%",
+		flexDirection: "row",
+		alignItems: "flex-start",
+		gap: spacing["2xl"],
+	},
+
+	mobileColumns: {
+		flexDirection: "column",
+	},
+
+	mainColumn: {
+		flex: 1,
+		minWidth: 0,
+		gap: spacing.xl,
+	},
+
+	sideColumn: {
+		width: 390,
+		maxWidth: "100%",
+		gap: spacing.xl,
+	},
+
+	mobileSideColumn: {
+		width: "100%",
+	},
+
+	message: {
+		padding: spacing["2xl"],
+		textAlign: "center",
+	},
+
+	messageContainer: {
+		padding: spacing["2xl"],
+	},
 });

@@ -120,7 +120,9 @@ export function PublishProductSection({ productId, style }: PublishProductSectio
 				if (isActive) setIsLoading(false);
 			}
 		};
-		void loadPublicationForm();
+
+		loadPublicationForm();
+
 		return () => {
 			isActive = false;
 		};

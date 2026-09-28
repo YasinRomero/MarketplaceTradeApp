@@ -42,7 +42,7 @@ export function AdminLocationsSection({ onUpdated }: AdminLocationsSectionProps)
 	const [workingId, setWorkingId] = useState<number | null>(null);
 
 	useEffect(() => {
-		void loadCatalogs();
+		loadCatalogs();
 	}, [loadCatalogs]);
 
 	const resetForm = () => {
