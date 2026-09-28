@@ -74,8 +74,8 @@
 			"sedeId": 1,
 			"titulo": "Calculadora científica",
 			"descripcion": "Calculadora en buen estado.",
-			"estado": "INTERCAMBIADO",
-			"estaVisible": false,
+			"estado": "DISPONIBLE",
+			"estaVisible": true,
 			"creadoEn": "2026-09-28T00:00:00Z",
 			"actualizadoEn": "2026-09-28T22:59:17.693Z"
 		},
@@ -86,8 +86,8 @@
 			"sedeId": 2,
 			"titulo": "Audífonos Bluetooth",
 			"descripcion": "Audífonos funcionales con estuche.",
-			"estado": "INTERCAMBIADO",
-			"estaVisible": false,
+			"estado": "DISPONIBLE",
+			"estaVisible": true,
 			"creadoEn": "2026-09-28T00:00:00Z",
 			"actualizadoEn": "2026-09-28T22:59:17.693Z"
 		},
