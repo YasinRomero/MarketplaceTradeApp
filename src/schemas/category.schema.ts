@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const CategorySchema = z.object({
-	id: z.union([z.number(), z.string()]),
+	id: z.number().positive(),
 	nombre: z.string(),
 	descripcion: z.string().optional(),
 	estaActivo: z.boolean(),

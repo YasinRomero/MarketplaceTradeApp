@@ -5,16 +5,43 @@ import { FunctionsSection } from "@/components/sections/LandingPage/FunctionsSec
 import { HeroSection } from "@/components/sections/LandingPage/HeroSection";
 import { ProceduresSection } from "@/components/sections/LandingPage/ProceduresSection";
 import { PublishProductsSection } from "@/components/sections/LandingPage/PublishProductsSection";
+import { useFilters } from "@/hooks/useFilters";
 import { useRouter } from "expo-router";
 import { ScrollView, StyleSheet } from "react-native";
 
 export default function HomeScreen() {
 	const router = useRouter();
+	const {
+		filters,
+		selectedCampusName,
+		selectedCategoryName,
+		campusOptions,
+		categoryOptions,
+		setSearch,
+		setCampus,
+		setCategory,
+	} = useFilters();
+
+	const handleSearch = () => {
+		router.push("/marketplace");
+	};
 
 	return (
 		<ScrollView style={styles.screen} contentContainerStyle={styles.contentContainer} stickyHeaderIndices={[0]}>
 			<Header />
-			<HeroSection searchBarProps={{ onSearchPress: () => router.push("/marketplace") }} />
+			<HeroSection
+				searchBarProps={{
+					searchValue: filters.search,
+					location: selectedCampusName,
+					category: selectedCategoryName,
+					locationOptions: campusOptions,
+					categoryOptions,
+					onSearchChange: setSearch,
+					onLocationChange: setCampus,
+					onCategoryChange: setCategory,
+					onSearchPress: handleSearch,
+				}}
+			/>
 			<CategorySection onCategoryPress={() => router.push("/marketplace")} />
 			<PublishProductsSection />
 			<FunctionsSection />

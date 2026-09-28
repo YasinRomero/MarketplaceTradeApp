@@ -1,21 +1,24 @@
 import { create } from "zustand";
 
-interface FilterStore {
+type FilterType = {
 	search: string;
-	selectedSedeId?: number;
-	setFilters: ({ search, selectedSedeId }: { search: string; selectedSedeId?: number }) => void;
+	selectedCampusId: number | null;
+	selectedCategoryId: number | null;
+};
+
+interface FilterStore {
+	filters: FilterType;
+	setFilters: (filters: Partial<FilterType>) => void;
 	clearFilters: () => void;
 }
 
 export const useFilterStore = create<FilterStore>((set) => ({
-	search: "",
-	selectedSedeId: undefined,
-
-	setFilters: ({ search, selectedSedeId }) => {
-		set({ search, selectedSedeId });
+	filters: {
+		search: "",
+		selectedCampusId: null,
+		selectedCategoryId: null,
 	},
 
-	clearFilters: () => {
-		set({ search: "", selectedSedeId: undefined });
-	},
+	setFilters: (filters) => set((state) => ({ filters: { ...state.filters, ...filters } })),
+	clearFilters: () => set({ filters: { search: "", selectedCampusId: null, selectedCategoryId: null } }),
 }));

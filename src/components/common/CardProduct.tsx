@@ -1,4 +1,3 @@
-import { BadgeBlack } from "@/components/ui/Badge/BadgeBlack";
 import { BadgeWhite } from "@/components/ui/Badge/BadgeWhite";
 import { Button } from "@/components/ui/Button";
 import { colors, primitives, radius, spacing, typography } from "@/theme";
@@ -7,8 +6,7 @@ import { ImageSourcePropType, StyleProp, StyleSheet, Text, View, ViewStyle } fro
 
 export interface CardProductProps {
 	image?: ImageSourcePropType;
-	primaryBadge?: string;
-	secondaryBadge?: string;
+	badge?: string;
 	span: string;
 	title: string;
 	description: string;
@@ -21,28 +19,20 @@ export interface CardProductProps {
 
 export function CardProduct({
 	image,
-	primaryBadge,
-	secondaryBadge,
+	badge,
 	span,
 	title,
 	description,
-	price,
-	priceLabel = "ESTADO",
 	actionLabel = "Ver producto",
 	onActionPress,
 	style,
 }: CardProductProps) {
+	console.log(image);
 	return (
 		<View style={[styles.card, style]}>
 			<View style={styles.media}>
 				{image && <Image contentFit="cover" source={image} style={styles.image} />}
-
-				{(primaryBadge || secondaryBadge) && (
-					<View style={styles.badges}>
-						{primaryBadge ? <BadgeBlack>{primaryBadge}</BadgeBlack> : <View />}
-						{secondaryBadge ? <BadgeWhite>{secondaryBadge}</BadgeWhite> : <View />}
-					</View>
-				)}
+				{badge && <View style={styles.badges}>{badge ? <BadgeWhite>{badge}</BadgeWhite> : <View />}</View>}
 			</View>
 
 			<View style={styles.content}>
@@ -57,14 +47,6 @@ export function CardProduct({
 				</View>
 
 				<View style={styles.actions}>
-					{price && (
-						<>
-							<Text numberOfLines={1} style={styles.priceLabel}>
-								{priceLabel}
-							</Text>
-							<Text style={styles.price}>{price}</Text>
-						</>
-					)}
 					<View style={styles.priceBlock}>
 						<Button onPress={onActionPress}>{actionLabel}</Button>
 					</View>

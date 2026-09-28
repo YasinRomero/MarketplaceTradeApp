@@ -1,4 +1,4 @@
-import { Distance, KeyboardArrowDown, Search, SwapHoriz } from "@/components/icons";
+import { Distance, KeyboardArrowDown, Search } from "@/components/icons";
 import { Button } from "@/components/ui/Button";
 import { InputIcon } from "@/components/ui/Input";
 import { InputSelect } from "@/components/ui/InputSelect";
@@ -8,15 +8,15 @@ import { StyleProp, StyleSheet, useWindowDimensions, View, ViewStyle } from "rea
 
 export interface SearchBarGlobalProps {
 	location?: string;
-	exchangeType?: string;
+	category?: string;
 	locationOptions?: string[];
-	exchangeTypeOptions?: string[];
+	categoryOptions?: string[];
 	searchValue?: string;
 	searchPlaceholder?: string;
 	locationIcon?: ReactNode;
-	exchangeIcon?: ReactNode;
-	onLocationPress?: () => void;
-	onExchangePress?: () => void;
+	categoryIcon?: ReactNode;
+	onLocationChange?: (value: string) => void;
+	onCategoryChange?: (value: string) => void;
 	onSearchChange?: (value: string) => void;
 	onSearchPress?: () => void;
 	disabled?: boolean;
@@ -24,16 +24,16 @@ export interface SearchBarGlobalProps {
 }
 
 export function SearchBarGlobal({
-	location = "Ubicación",
-	exchangeType = "Modalidad",
-	locationOptions = ["Todos", "Sede central", "Sede norte", "Sede sur"],
-	exchangeTypeOptions = ["Ambos", "Intercambio", "Venta"],
+	location = "Todas las sedes",
+	category = "Todas las categorías",
+	locationOptions = [],
+	categoryOptions = [],
 	searchValue,
 	searchPlaceholder = "¿Qué estás buscando?",
 	locationIcon = <Distance size={24} color={colors.text.secondary} />,
-	exchangeIcon = <SwapHoriz size={24} color={colors.text.secondary} />,
-	onLocationPress,
-	onExchangePress,
+	categoryIcon,
+	onLocationChange,
+	onCategoryChange,
 	onSearchChange,
 	onSearchPress,
 	disabled = false,
@@ -54,7 +54,8 @@ export function SearchBarGlobal({
 				rightIcon={arrowIcon}
 				iconPosition="both"
 				disabled={disabled}
-				onPress={onLocationPress}
+				onChange={onLocationChange}
+				containerStyle={[styles.select, isTabletDown && styles.mobileControl]}
 				textStyle={styles.selectText}
 			/>
 
@@ -71,13 +72,14 @@ export function SearchBarGlobal({
 			/>
 
 			<InputSelect
-				value={exchangeType}
-				options={exchangeTypeOptions}
-				leftIcon={exchangeIcon}
+				value={category}
+				options={categoryOptions}
+				leftIcon={categoryIcon}
 				rightIcon={arrowIcon}
-				iconPosition="both"
+				iconPosition={categoryIcon ? "both" : "right"}
 				disabled={disabled}
-				onPress={onExchangePress}
+				onChange={onCategoryChange}
+				containerStyle={[styles.select, isTabletDown && styles.mobileControl]}
 				textStyle={styles.selectText}
 			/>
 
@@ -107,20 +109,17 @@ const styles = StyleSheet.create({
 		borderColor: colors.border.default,
 		borderRadius: radius.xl,
 	},
-
 	select: {
 		width: 200,
 		flexGrow: 0,
 		flexShrink: 0,
 	},
-
 	selectText: {
 		fontFamily: typography.family,
 		fontSize: typography.size.xs,
 		lineHeight: typography.lineHeight.sm,
 		fontWeight: typography.weight.regular,
 	},
-
 	input: {
 		flex: 1,
 		minWidth: 0,
@@ -128,15 +127,12 @@ const styles = StyleSheet.create({
 		paddingHorizontal: spacing.lg,
 		backgroundColor: colors.background.subtle,
 	},
-
 	inputText: {
 		fontFamily: typography.family,
 		fontSize: typography.size.sm,
 		lineHeight: typography.lineHeight.md,
 		fontWeight: typography.weight.regular,
 	},
-
-	// Mobile Responsive
 	mobileContainer: {
 		height: "auto",
 		alignItems: "stretch",
@@ -144,14 +140,12 @@ const styles = StyleSheet.create({
 		gap: spacing.sm,
 		padding: spacing.md,
 	},
-
 	mobileControl: {
 		width: "100%",
 		minHeight: 44,
 		flexGrow: 0,
 		flexShrink: 1,
 	},
-
 	mobileButton: {
 		width: "100%",
 	},

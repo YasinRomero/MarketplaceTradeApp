@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const CampusSchema = z.object({
-	id: z.union([z.number(), z.string()]),
+	id: z.number().positive(),
 	nombre: z.string(),
 	direccion: z.string().optional(),
 	estaActivo: z.boolean(),
