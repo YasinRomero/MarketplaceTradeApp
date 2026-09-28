@@ -3,7 +3,7 @@ import { GaleryCardSelect } from "@/components/common/GaleryCardSelect";
 import { HeaderSections } from "@/components/common/HeaderSections";
 import { Message } from "@/components/common/Message";
 import { PhotoCamera, ShieldLock } from "@/components/icons";
-import { MediaType } from "@/schemas/product";
+import { MediaType } from "@/components/common/media.types";
 import { colors, radius, responsive, spacing } from "@/theme";
 import { ImageSourcePropType, StyleProp, StyleSheet, useWindowDimensions, View, ViewStyle } from "react-native";
 

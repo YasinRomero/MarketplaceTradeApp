@@ -19,6 +19,7 @@ export interface ProductPreviewCardProps {
 	primaryActionLabel?: string;
 	secondaryActionLabel?: string;
 	showSecondaryAction?: boolean;
+	isSaving?: boolean;
 	style?: StyleProp<ViewStyle>;
 }
 
@@ -27,14 +28,15 @@ export function ProductPreviewCard({
 	category = "Tecnología · Computadoras",
 	title = "Laptop Lenovo ThinkPad",
 	description = "Laptop en buen estado, ideal para clases y trabajo diario.",
-	price = "S/. 450.00",
-	primaryBadge = "Venta",
+	price,
+	primaryBadge = "Intercambio",
 	secondaryBadge = "Universidad",
 	onPublishPress,
 	onDraftPress,
 	primaryActionLabel = "Publicar producto",
 	secondaryActionLabel = "Guardar como borrador",
 	showSecondaryAction = true,
+	isSaving = false,
 	style,
 }: ProductPreviewCardProps) {
 	const { width } = useWindowDimensions();
@@ -63,13 +65,14 @@ export function ProductPreviewCard({
 			<View style={styles.actions}>
 				<ButtonRounded
 					icon={<Publish size={16} color={colors.action.primaryForeground} />}
+					disabled={isSaving}
 					onPress={onPublishPress}
 					style={styles.actionButton}
 				>
 					{primaryActionLabel}
 				</ButtonRounded>
 				{showSecondaryAction && (
-					<ButtonOutline onPress={onDraftPress} style={[styles.actionButton, styles.draftButton]}>
+					<ButtonOutline disabled={isSaving} onPress={onDraftPress} style={[styles.actionButton, styles.draftButton]}>
 						{secondaryActionLabel}
 					</ButtonOutline>
 				)}

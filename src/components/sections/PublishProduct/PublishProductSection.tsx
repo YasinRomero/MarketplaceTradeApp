@@ -1,440 +1,286 @@
-import { CameraActionsCard } from "@/components/common/CameraActionsCard";
-import { CameraStatus } from "@/components/common/CameraDisplay";
-import { EvidencesCard } from "@/components/common/EvidencesCard";
 import { Message } from "@/components/common/Message";
-import { ProductInformation, ProductInformationCard, ProductMode } from "@/components/common/ProductInformationCard";
-import { ProductPreviewCard } from "@/components/common/ProductPreviewCard";
-import { Product, ProductDraftInput, ProductMedia } from "@/schemas/product";
 import {
-	capturePhoto,
-	startCamera,
-	startVideoRecording,
-	stopCamera,
-	VideoRecordingController,
-} from "@/services/mediaCaptureService";
-import { useAuthStore } from "@/stores/authStore";
-import { useProductStore } from "@/stores/productStore";
+	ProductInformation,
+	ProductInformationCard,
+	PublicationCategory,
+} from "@/components/common/ProductInformationCard";
+import { ProductPreviewCard } from "@/components/common/ProductPreviewCard";
+import { api } from "@/lib/api";
+import { logger } from "@/lib/logger";
+import {
+	ApiId,
+	Producto,
+	ProductoAtributo,
+	ProductoImagen,
+	publicationFormSchema,
+	productoSchema,
+} from "@/schemas/product.schema";
+import { useAuthStore } from "@/stores/auth.store";
 import { responsive, spacing } from "@/theme";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "expo-router";
+import { useEffect, useMemo, useState } from "react";
 import { StyleProp, StyleSheet, useWindowDimensions, View, ViewStyle } from "react-native";
 
+interface Categoria extends PublicationCategory {
+	estaActivo: boolean;
+}
+
+interface Sede {
+	id: ApiId;
+	nombre: string;
+}
+
 export interface PublishProductSectionProps {
-	productId?: number;
-	onCameraPress?: () => void;
-	onVideoPress?: () => void;
-	onUploadPress?: () => void;
-	onPublishPress?: () => void;
-	onDraftPress?: () => void;
+	productId?: string;
 	style?: StyleProp<ViewStyle>;
 }
 
-export function PublishProductSection({
-	productId,
-	onCameraPress,
-	onVideoPress,
-	onUploadPress,
-	onPublishPress,
-	onDraftPress,
-	style,
-}: PublishProductSectionProps) {
+const emptyForm: ProductInformation = {
+	titulo: "",
+	descripcion: "",
+	categoriaId: "",
+	atributos: [{ nombre: "", valor: "" }],
+	imagenes: [""],
+};
+
+const normalizeForeignId = (id: ApiId): ApiId => {
+	const value = String(id);
+	return /^\d+$/.test(value) ? Number(value) : id;
+};
+
+export function PublishProductSection({ productId, style }: PublishProductSectionProps) {
+	const router = useRouter();
+	const currentUser = useAuthStore((state) => state.currentUser);
 	const { width } = useWindowDimensions();
 	const isTabletDown = responsive.isTabletDown(width);
-	const currentUser = useAuthStore((state) => state.currentUser);
-	const { saveDraft, publish, update, activate, isLoading, error, ownedProducts, loadOwnedProducts } =
-		useProductStore();
-	const editingProduct = productId === undefined ? undefined : ownedProducts.find((item) => item.id === productId);
-	const [saveStatus, setSaveStatus] = useState<"idle" | "success">("idle");
-	const [publishStatus, setPublishStatus] = useState<"idle" | "success">("idle");
-	const [captureStatus, setCaptureStatus] = useState<"idle" | "loading" | "success">("idle");
-	const [captureError, setCaptureError] = useState<string | null>(null);
-	const [mediaOverride, setMediaOverride] = useState<ProductMedia[] | null>(null);
-	const media = useMemo(() => mediaOverride ?? editingProduct?.media ?? [], [editingProduct, mediaOverride]);
-	const updateMedia = (updater: (current: ProductMedia[]) => ProductMedia[]) => {
-		setMediaOverride((current) => updater(current ?? editingProduct?.media ?? []));
-	};
-	const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
-	const [cameraStatus, setCameraStatus] = useState<CameraStatus>("off");
-	const mediaRef = useRef<ProductMedia[]>([]);
-	const streamRef = useRef<MediaStream | null>(null);
-	const recordingRef = useRef<VideoRecordingController | null>(null);
-	const mediaIdRef = useRef(0);
-	const isEditing = productId !== undefined;
-	const isEditableStatus =
-		editingProduct?.status === "activo" ||
-		editingProduct?.status === "borrador" ||
-		editingProduct?.status === "inactivo";
-	const categoryDefaults: Record<number, { category: string; subcategory: string }> = {
-		10: { category: "Tecnología", subcategory: "Computadoras" },
-		11: { category: "Libros", subcategory: "Otros" },
-		12: { category: "Ropa", subcategory: "Otros" },
-	};
-	const modeDefaults: Record<Product["mode"], ProductMode> = {
-		venta: "sell",
-		intercambio: "exchange",
-		ambas: "both",
-	};
+	const [form, setForm] = useState<ProductInformation>(emptyForm);
+	const [categories, setCategories] = useState<Categoria[]>([]);
+	const [campusName, setCampusName] = useState("");
+	const [isLoading, setIsLoading] = useState(true);
+	const [isSaving, setIsSaving] = useState(false);
+	const [error, setError] = useState<string | null>(null);
+	const [success, setSuccess] = useState<string | null>(null);
+	const [isAuthorized, setIsAuthorized] = useState(true);
 
 	useEffect(() => {
-		if (currentUser && productId !== undefined && !editingProduct && !isLoading && !error) {
-			loadOwnedProducts(currentUser.id);
-		}
-	}, [currentUser, editingProduct, error, isLoading, loadOwnedProducts, productId]);
+		if (!currentUser) return;
+		let isActive = true;
+		const loadPublicationForm = async () => {
+			setIsLoading(true);
+			setError(null);
+			setIsAuthorized(true);
+			try {
+				const categoryRequest = api<Categoria[]>("/categorias");
+				const campusRequest = api<Sede>(`/sedes/${encodeURIComponent(String(currentUser.sedeId))}`);
+				const [loadedCategories, campus] = await Promise.all([categoryRequest, campusRequest]);
+				if (!isActive) return;
+				setCategories(loadedCategories.filter((category) => category.estaActivo));
+				setCampusName(campus.nombre);
 
-	useEffect(() => {
-		mediaRef.current = media;
-	}, [media]);
-
-	useEffect(() => {
+				if (!productId) return;
+				logger.info(`Loading product publication for editing: ${productId}`);
+				const encodedProductId = encodeURIComponent(productId);
+				const [loadedProduct, loadedAttributes, loadedImages] = await Promise.all([
+					api<Producto>(`/productos/${encodedProductId}`),
+					api<ProductoAtributo[]>(`/productosAtributos?productoId=${encodedProductId}`),
+					api<ProductoImagen[]>(`/productosImagenes?productoId=${encodedProductId}`),
+				]);
+				const product = productoSchema.parse(loadedProduct);
+				if (String(product.usuarioId) !== String(currentUser.id)) {
+					setIsAuthorized(false);
+					setError("No puedes editar una publicación que pertenece a otro usuario.");
+					logger.warn(`Product edit rejected because ownership does not match: ${productId}`);
+					return;
+				}
+				if (!isActive) return;
+				setForm({
+					titulo: product.titulo,
+					descripcion: product.descripcion,
+					categoriaId: product.categoriaId,
+					atributos:
+						loadedAttributes.length > 0
+							? loadedAttributes.map((attribute) => ({ nombre: attribute.nombre, valor: attribute.valor }))
+							: [{ nombre: "", valor: "" }],
+					imagenes:
+						loadedImages.length > 0
+							? [...loadedImages].sort((first, second) => first.orden - second.orden).map((image) => image.url)
+							: [""],
+				});
+				logger.info(`Product publication loaded for editing: ${productId}`);
+			} catch (loadError) {
+				const message = loadError instanceof Error ? loadError.message : "No se pudo cargar el formulario.";
+				if (isActive) setError(message);
+				logger.error("Failed to load product publication form", loadError);
+			} finally {
+				if (isActive) setIsLoading(false);
+			}
+		};
+		void loadPublicationForm();
 		return () => {
-			recordingRef.current?.cancel();
-			stopCamera(streamRef.current);
-			mediaRef.current.forEach((item) => URL.revokeObjectURL(item.url));
+			isActive = false;
 		};
-	}, []);
+	}, [currentUser, productId]);
 
-	const [product, setProduct] = useState<ProductInformation>({
-		title: "Laptop Lenovo ThinkPad",
-		category: "Tecnología",
-		subcategory: "Computadoras",
-		mode: "sell",
-		price: "450.00",
-		description: "Completa los datos esenciales de tu publicación",
-		attributes: {},
-	});
+	const selectedCategoryName = useMemo(
+		() => categories.find((category) => String(category.id) === String(form.categoriaId))?.nombre ?? "Categoría",
+		[categories, form.categoriaId],
+	);
 
-	const modeLabel = {
-		sell: "Venta",
-		exchange: "Intercambio",
-		both: "Ambos",
-	}[product.mode];
+	const previewImage = useMemo(() => {
+		const firstImage = form.imagenes.find((image) => image.trim());
+		return firstImage ? { uri: firstImage.trim() } : undefined;
+	}, [form.imagenes]);
 
-	const previewPrice = product.price ? `S/. ${product.price}` : "S/. 0.00";
-	const categoryIds: Record<string, number> = { Tecnología: 10, Libros: 11, Ropa: 12 };
-	const owner = currentUser;
-	const initialCategory = editingProduct?.categoryId ? categoryDefaults[editingProduct.categoryId] : undefined;
-	const initialPrice = editingProduct
-		? ((editingProduct.salePrice ?? editingProduct.referenceValue)?.toFixed(2) ?? "")
-		: undefined;
-	const editingMode = editingProduct?.mode;
-	const editingInitialPrice = initialPrice;
+	const replaceRelatedData = async (savedProductId: ApiId, attributes: { nombre: string; valor: string }[], images: string[]) => {
+		if (productId) {
+			const encodedProductId = encodeURIComponent(String(savedProductId));
+			const [currentAttributes, currentImages] = await Promise.all([
+				api<ProductoAtributo[]>(`/productosAtributos?productoId=${encodedProductId}`),
+				api<ProductoImagen[]>(`/productosImagenes?productoId=${encodedProductId}`),
+			]);
+			await Promise.all([
+				...currentAttributes.map((attribute) =>
+					api(`/productosAtributos/${encodeURIComponent(String(attribute.id))}`, { method: "DELETE" }),
+				),
+				...currentImages.map((image) =>
+					api(`/productosImagenes/${encodeURIComponent(String(image.id))}`, { method: "DELETE" }),
+				),
+			]);
+		}
 
-	const toDraftInput = (current: ProductInformation): ProductDraftInput => {
-		if (!owner) throw new Error("Debes iniciar sesión para gestionar publicaciones.");
-		const amount = current.price ? Number(current.price) : null;
-		const mode = current.mode === "sell" ? "venta" : current.mode === "exchange" ? "intercambio" : "ambas";
-		const preserveSeparatePrices = editingProduct && editingInitialPrice === current.price && editingMode === mode;
+		const createdAt = new Date().toISOString();
+		await Promise.all(
+			attributes.map((attribute) =>
+				api("/productosAtributos", {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ productoId: savedProductId, ...attribute, creadoEn: createdAt }),
+				}),
+			),
+		);
+		logger.info(`Product attributes created: ${attributes.length}`);
 
-		return {
-			ownerId: owner.id,
-			siteId: owner.siteId,
-			categoryId: categoryIds[current.category],
-			title: current.title,
-			description: current.description,
-			mode,
-			salePrice:
-				mode === "venta" || mode === "ambas"
-					? preserveSeparatePrices
-						? editingProduct.salePrice
-						: amount
-					: null,
-			referenceValue:
-				mode === "intercambio" || mode === "ambas"
-					? preserveSeparatePrices
-						? editingProduct.referenceValue
-						: amount
-					: null,
-			attributes: current.attributes,
-			media,
+		await Promise.all(
+			images.map((url, index) =>
+				api("/productosImagenes", {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ productoId: savedProductId, url, orden: index + 1, creadoEn: createdAt }),
+				}),
+			),
+		);
+		logger.info(`Product images created: ${images.length}`);
+	};
+
+	const handleSave = async () => {
+		if (!currentUser || isSaving || !isAuthorized) return;
+		setError(null);
+		setSuccess(null);
+		const sanitizedForm = {
+			...form,
+			atributos: form.atributos
+				.map((attribute) => ({ nombre: attribute.nombre.trim(), valor: attribute.valor.trim() }))
+				.filter((attribute) => attribute.nombre || attribute.valor),
+			imagenes: form.imagenes.map((image) => image.trim()).filter(Boolean),
 		};
-	};
-
-	const handleDraftPress = async () => {
-		if (!owner) return;
-		setSaveStatus("idle");
-		const savedProduct =
-			isEditing && editingProduct
-				? await update(editingProduct.id, owner.id, toDraftInput(product))
-				: await saveDraft(toDraftInput(product));
-		if (savedProduct) {
-			setSaveStatus("success");
-			onDraftPress?.();
-		}
-	};
-
-	const addCapturedMedia = (captured: { type: ProductMedia["type"]; url: string }) => {
-		if (mediaIdRef.current === 0) mediaIdRef.current = Date.now();
-		const id = ++mediaIdRef.current;
-		updateMedia((current) => [
-			...current,
-			{
-				id,
-				productId: id,
-				type: captured.type,
-				url: captured.url,
-				capturedAt: new Date().toISOString(),
-				isPublication: true,
-				isEvidence: true,
-			},
-		]);
-		setCaptureStatus("success");
-	};
-
-	const handleStartCamera = async () => {
-		setCameraStatus("starting");
-		setCaptureError(null);
-		try {
-			const stream = await startCamera();
-			streamRef.current = stream;
-			setCameraStream(stream);
-			setCameraStatus("on");
-		} catch (cameraFailure) {
-			setCameraStatus("off");
-			setCaptureError(cameraFailure instanceof Error ? cameraFailure.message : "No se pudo iniciar la cámara.");
-		}
-	};
-
-	const handleStopCamera = () => {
-		if (recordingRef.current) return;
-		stopCamera(streamRef.current);
-		streamRef.current = null;
-		setCameraStream(null);
-		setCameraStatus("off");
-	};
-
-	const handlePhotoCapture = async () => {
-		if (!streamRef.current || cameraStatus !== "on") {
-			setCaptureError("Inicia la cámara antes de capturar una fotografía.");
+		const validation = publicationFormSchema.safeParse(sanitizedForm);
+		if (!validation.success) {
+			setError(validation.error.issues[0]?.message ?? "Revisa los datos de la publicación.");
 			return;
 		}
-		setCaptureStatus("loading");
-		setCaptureError(null);
-		try {
-			const captured = await capturePhoto(streamRef.current);
-			if (!captured.url) throw new Error("La evidencia capturada no tiene un archivo válido.");
-			addCapturedMedia(captured);
-		} catch (captureFailure) {
-			setCaptureStatus("idle");
-			setCaptureError(
-				captureFailure instanceof Error ? captureFailure.message : "No se pudo capturar la evidencia.",
-			);
+		if (!categories.some((category) => String(category.id) === String(validation.data.categoriaId))) {
+			setError("Selecciona una categoría activa.");
+			return;
 		}
-	};
 
-	const finishVideoRecording = async () => {
-		const controller = recordingRef.current;
-		if (!controller) return;
-		setCaptureStatus("loading");
+		setIsSaving(true);
 		try {
-			const captured = await controller.stop();
-			if (!captured.url) throw new Error("La evidencia capturada no tiene un archivo válido.");
-			addCapturedMedia(captured);
-		} catch (captureFailure) {
-			setCaptureStatus("idle");
-			setCaptureError(captureFailure instanceof Error ? captureFailure.message : "No se pudo capturar el video.");
+			const now = new Date().toISOString();
+			let savedProduct: Producto;
+			if (productId) {
+				const currentProduct = productoSchema.parse(
+					await api<Producto>(`/productos/${encodeURIComponent(productId)}`),
+				);
+				if (String(currentProduct.usuarioId) !== String(currentUser.id)) {
+					throw new Error("No puedes editar una publicación que pertenece a otro usuario.");
+				}
+				logger.info(`Updating product publication: ${productId}`);
+				savedProduct = productoSchema.parse(
+					await api<Producto>(`/productos/${encodeURIComponent(productId)}`, {
+						method: "PATCH",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify({
+							categoriaId: validation.data.categoriaId,
+							titulo: validation.data.titulo,
+							descripcion: validation.data.descripcion,
+							actualizadoEn: now,
+						}),
+					}),
+				);
+			} else {
+				logger.info(`Creating product publication: ${validation.data.titulo}`);
+				savedProduct = productoSchema.parse(
+					await api<Producto>("/productos", {
+						method: "POST",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify({
+							usuarioId: normalizeForeignId(currentUser.id),
+							categoriaId: validation.data.categoriaId,
+							sedeId: currentUser.sedeId,
+							titulo: validation.data.titulo,
+							descripcion: validation.data.descripcion,
+							estado: "DISPONIBLE",
+							estaVisible: true,
+							creadoEn: now,
+							actualizadoEn: null,
+						}),
+					}),
+				);
+			}
+
+			await replaceRelatedData(savedProduct.id, validation.data.atributos, validation.data.imagenes);
+			logger.info(`${productId ? "Product publication updated" : "Product publication created"}: ${savedProduct.id}`);
+			setSuccess(productId ? "La publicación se actualizó correctamente." : "La publicación se creó correctamente.");
+			setTimeout(() => router.replace("/publications"), 600);
+		} catch (saveError) {
+			const message = saveError instanceof Error ? saveError.message : "No se pudo guardar la publicación.";
+			setError(message);
+			logger.error("Product publication failed", saveError);
 		} finally {
-			recordingRef.current = null;
-			if (streamRef.current) setCameraStatus("on");
+			setIsSaving(false);
 		}
 	};
 
-	const handleVideoCapture = async () => {
-		if (cameraStatus === "recording") {
-			await finishVideoRecording();
-			return;
-		}
-		if (!streamRef.current || cameraStatus !== "on") {
-			setCaptureError("Inicia la cámara antes de grabar un video.");
-			return;
-		}
-		setCaptureError(null);
-		try {
-			recordingRef.current = startVideoRecording(streamRef.current, (recordingFailure) => {
-				recordingRef.current = null;
-				setCameraStatus("on");
-				setCaptureStatus("idle");
-				setCaptureError(recordingFailure.message);
-			});
-			setCameraStatus("recording");
-			setCaptureStatus("idle");
-		} catch (recordingFailure) {
-			setCameraStatus("on");
-			setCaptureError(
-				recordingFailure instanceof Error ? recordingFailure.message : "No se pudo iniciar el video.",
-			);
-		}
-	};
-
-	const handleRemoveMedia = (id: number) => {
-		const removed = mediaRef.current.find((item) => item.id === id);
-		if (!removed) return;
-		URL.revokeObjectURL(removed.url);
-		updateMedia((current) => current.filter((item) => item.id !== id));
-	};
-
-	const handlePublicationChange = (id: number, checked: boolean) => {
-		updateMedia((current) => current.map((item) => (item.id === id ? { ...item, isPublication: checked } : item)));
-	};
-
-	const handleEvidenceChange = (id: number, checked: boolean) => {
-		updateMedia((current) => current.map((item) => (item.id === id ? { ...item, isEvidence: checked } : item)));
-	};
-
-	const handlePublishPress = async () => {
-		if (!owner) return;
-		setPublishStatus("idle");
-		const savedProduct =
-			isEditing && editingProduct?.status === "borrador"
-				? await activate(editingProduct.id, owner.id, toDraftInput(product))
-				: isEditing && editingProduct
-					? await update(editingProduct.id, owner.id, toDraftInput(product))
-					: await publish(toDraftInput(product));
-		if (savedProduct) {
-			if (isEditing && editingProduct?.status === "activo") setSaveStatus("success");
-			else setPublishStatus("success");
-			onPublishPress?.();
-		}
-	};
-
-	if (!owner) {
-		return (
-			<Message
-				title="Inicia sesión para continuar"
-				message="La publicación y sus evidencias requieren una cuenta institucional."
-			/>
-		);
-	}
-
-	if (isEditing && isLoading && !error && !editingProduct) {
-		return <Message title="Cargando publicación" message="Estamos preparando los datos para editarla." />;
-	}
-
-	if (isEditing && !editingProduct) {
-		return (
-			<Message
-				title="No se pudo cargar la publicación"
-				message={error ?? "La publicación no existe o no pertenece al usuario."}
-			/>
-		);
-	}
-
-	if (isEditing && !isEditableStatus) {
-		return (
-			<Message
-				title="Edición no disponible"
-				message="Las publicaciones reservadas o finalizadas no se pueden modificar."
-			/>
-		);
-	}
+	if (isLoading) return <Message title="Cargando publicación" message="Estamos preparando el formulario." />;
+	if (!isAuthorized) return <Message title="Edición no autorizada" message={error ?? "No puedes editar esta publicación."} />;
 
 	return (
 		<View style={[styles.section, isTabletDown && styles.mobileSection, style]}>
 			<View style={[styles.layout, isTabletDown && styles.mobileLayout]}>
 				<View style={styles.leftColumn}>
 					<ProductInformationCard
-						key={editingProduct?.id ?? "new"}
-						initialTitle={editingProduct?.title}
-						initialCategory={initialCategory?.category}
-						initialSubcategory={initialCategory?.subcategory}
-						initialMode={editingProduct ? modeDefaults[editingProduct.mode] : undefined}
-						initialPrice={initialPrice}
-						initialDescription={editingProduct?.description}
-						attributes={
-							editingProduct
-								? Object.entries(editingProduct.attributes).map(([label, value]) => ({ label, value }))
-								: undefined
-						}
-						onChange={setProduct}
+						value={form}
+						categories={categories}
+						campusName={campusName}
+						disabled={isSaving}
+						onChange={setForm}
 					/>
-
-					<CameraActionsCard
-						galleryItems={media.map((item) => ({
-							id: item.id,
-							label: item.type === "imagen" ? "Fotografía capturada" : "Video capturado",
-							image: item.type === "imagen" ? { uri: item.url } : undefined,
-							url: item.url,
-							mediaType: item.type,
-							publication: item.isPublication !== false,
-							evidence: item.isEvidence !== false,
-						}))}
-						stream={cameraStream}
-						cameraStatus={cameraStatus}
-						onStartCamera={handleStartCamera}
-						onStopCamera={handleStopCamera}
-						onCameraPress={handlePhotoCapture}
-						onVideoPress={handleVideoCapture}
-						onPublicationChange={handlePublicationChange}
-						onEvidenceChange={handleEvidenceChange}
-						onRemove={handleRemoveMedia}
-						disabled={captureStatus === "loading" || cameraStatus === "starting"}
-					/>
-
-					<EvidencesCard
-						evidences={media
-							.filter((item) => item.isEvidence !== false)
-							.map((item, index) => ({
-								label: `${item.type === "imagen" ? "Fotografía" : "Video"} ${index + 1}`,
-								image: item.type === "imagen" ? { uri: item.url } : undefined,
-								url: item.url,
-								type: item.type,
-							}))}
-					/>
-					{captureStatus === "loading" && (
-						<Message title="Capturando evidencia" message="Mantén el producto frente a la cámara." />
-					)}
-					{captureError && <Message title="No se pudo capturar" message={captureError} />}
-					{captureStatus === "success" && !captureError && (
-						<Message
-							title="Evidencia capturada"
-							message="La evidencia quedó incorporada a la publicación."
-						/>
-					)}
-					{isLoading && (
-						<Message
-							title={
-								isEditing && editingProduct?.status !== "borrador"
-									? "Guardando cambios"
-									: "Guardando borrador"
-							}
-							message="Estamos guardando la información ingresada."
-						/>
-					)}
-					{error && <Message title="No se pudo completar" message={error} />}
-					{saveStatus === "success" && !isLoading && !error && (
-						<Message
-							title={
-								isEditing && editingProduct?.status !== "borrador"
-									? "Cambios guardados"
-									: "Borrador guardado"
-							}
-							message={
-								isEditing && editingProduct?.status !== "borrador"
-									? "La publicación activa fue actualizada correctamente."
-									: "La publicación quedó guardada como borrador."
-							}
-						/>
-					)}
-					{publishStatus === "success" && !isLoading && !error && (
-						<Message
-							title="Publicación activada"
-							message="La publicación ya está disponible en el catálogo."
-						/>
-					)}
+					{error && <Message title="No se pudo guardar" message={error} />}
+					{success && <Message title="Publicación guardada" message={success} />}
+					{isSaving && <Message title="Guardando publicación" message="Estamos actualizando JSON Server." />}
 				</View>
-
 				<View style={[styles.previewColumn, isTabletDown && styles.mobilePreviewColumn]}>
 					<ProductPreviewCard
-						category={`${product.category} · ${product.subcategory}`}
-						title={product.title}
-						description={product.description}
-						price={previewPrice}
-						primaryBadge={modeLabel}
-						onPublishPress={handlePublishPress}
-						onDraftPress={handleDraftPress}
-						primaryActionLabel={
-							isEditing && editingProduct?.status !== "borrador" ? "Guardar cambios" : undefined
-						}
-						secondaryActionLabel={isEditing ? "Guardar cambios" : undefined}
-						showSecondaryAction={!isEditing || editingProduct?.status === "borrador"}
+						image={previewImage}
+						category={selectedCategoryName}
+						title={form.titulo || "Título del producto"}
+						description={form.descripcion || "Descripción del producto"}
+						primaryBadge="Intercambio"
+						secondaryBadge={campusName || "Sede institucional"}
+						primaryActionLabel={productId ? "Guardar cambios" : "Publicar producto"}
+						showSecondaryAction={false}
+						isSaving={isSaving}
+						onPublishPress={handleSave}
 					/>
 				</View>
 			</View>
@@ -443,41 +289,11 @@ export function PublishProductSection({
 }
 
 const styles = StyleSheet.create({
-	section: {
-		width: "100%",
-		padding: spacing["2xl"],
-	},
-
-	layout: {
-		width: "100%",
-		maxWidth: 1232,
-		alignSelf: "center",
-		flexDirection: "row",
-		alignItems: "flex-start",
-		gap: spacing["2xl"],
-	},
-
-	leftColumn: {
-		flex: 1,
-		minWidth: 0,
-		gap: spacing["2xl"],
-	},
-
-	previewColumn: {
-		width: 389,
-		maxWidth: "100%",
-	},
-
-	// Mobile Responsive
-	mobileSection: {
-		padding: spacing.lg,
-	},
-
-	mobileLayout: {
-		flexDirection: "column",
-	},
-
-	mobilePreviewColumn: {
-		width: "100%",
-	},
+	section: { width: "100%", padding: spacing["2xl"] },
+	layout: { width: "100%", maxWidth: 1232, alignSelf: "center", flexDirection: "row", alignItems: "flex-start", gap: spacing["2xl"] },
+	leftColumn: { flex: 1, minWidth: 0, gap: spacing["2xl"] },
+	previewColumn: { width: 389, maxWidth: "100%" },
+	mobileSection: { padding: spacing.lg },
+	mobileLayout: { flexDirection: "column" },
+	mobilePreviewColumn: { width: "100%" },
 });

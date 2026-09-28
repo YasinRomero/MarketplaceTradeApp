@@ -1,18 +1,3 @@
-import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
-import {
-	ImageSourcePropType,
-	Modal,
-	Pressable,
-	ScrollView,
-	StyleProp,
-	StyleSheet,
-	Text,
-	useWindowDimensions,
-	View,
-	ViewStyle,
-} from "react-native";
-
 import { CardTransactionProduct } from "@/components/common/CardTransactionProduct";
 import { DescriptionAcademicContextCard } from "@/components/common/DescriptionAcademicContextCard";
 import { DetailsProductBreadcrumb } from "@/components/common/DetailsProductBreadcrumb";
@@ -20,13 +5,14 @@ import { InfoAuthorProduct } from "@/components/common/InfoAuthorProduct";
 import { MediaViewerCard } from "@/components/common/MediaViewerCard";
 import { Message } from "@/components/common/Message";
 import { TechnicalSpecsCard } from "@/components/common/TechnicalSpecsCard";
-import { ButtonOutline, ButtonRounded } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
-import { Product } from "@/schemas/product";
-import { getProductById } from "@/services/productService";
-import { useAuthStore } from "@/stores/authStore";
-import { useExchangeProposalStore } from "@/stores/exchangeProposalStore";
-import { colors, radius, spacing, typography } from "@/theme";
+import { api } from "@/lib/api";
+import { logger } from "@/lib/logger";
+import { Producto, ProductoAtributo, ProductoImagen } from "@/schemas/product.schema";
+import { useAuthStore } from "@/stores/auth.store";
+import { colors, responsive, spacing } from "@/theme";
+import { useRouter } from "expo-router";
+import { useEffect, useState } from "react";
+import { ImageSourcePropType, StyleProp, StyleSheet, Text, useWindowDimensions, View, ViewStyle } from "react-native";
 
 export interface ProductDetailSectionProps {
 	productId?: string;
@@ -37,353 +23,153 @@ export interface ProductDetailSectionProps {
 	style?: StyleProp<ViewStyle>;
 }
 
-const defaultProductImages: ImageSourcePropType[] = [
-	{
-		uri: "https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?w=1200&q=80",
-	},
-	{
-		uri: "https://images.unsplash.com/photo-1561154464-82e9adf32764?w=1200&q=80",
-	},
-	{
-		uri: "https://images.unsplash.com/photo-1585790050230-5dd28404ccb9?w=1200&q=80",
-	},
-];
+const categoryNames: Record<string, string> = { 1: "Tecnología", 2: "Libros" };
+const siteNames: Record<string, string> = { 1: "Lima Centro", 2: "Lima Norte" };
 
 export function ProductDetailSection({
 	productId,
-	images = defaultProductImages,
+	images = [],
 	onPrimaryAction,
-	onSecondaryAction,
 	onZoomPress,
 	style,
 }: ProductDetailSectionProps) {
-	const { width } = useWindowDimensions();
 	const router = useRouter();
+	const { width } = useWindowDimensions();
+	const isTabletDown = responsive.isTabletDown(width);
+
 	const currentUser = useAuthStore((state) => state.currentUser);
-	const isMobile = width < 900;
-	const [product, setProduct] = useState<Product | null>(null);
+	const [product, setProduct] = useState<Producto | null>(null);
+	const [productImages, setProductImages] = useState<ImageSourcePropType[]>(images);
+	const [attributes, setAttributes] = useState<ProductoAtributo[]>([]);
 	const [isLoading, setIsLoading] = useState(true);
-	const [isProposalOpen, setIsProposalOpen] = useState(false);
-	const [isPurchaseOpen, setIsPurchaseOpen] = useState(false);
+	const [error, setError] = useState<string | null>(null);
+	const [proposalMessage, setProposalMessage] = useState<string | null>(null);
 
 	useEffect(() => {
-		let cancelled = false;
-
+		let isActive = true;
 		const loadProduct = async () => {
-			setProduct(null);
-			if (!productId || Number.isNaN(Number(productId))) {
+			if (!productId?.trim()) {
+				setError("Identificador de producto inválido.");
 				setIsLoading(false);
 				return;
 			}
 
-			setIsLoading(true);
-			const result = await getProductById(Number(productId));
-			if (!cancelled) {
-				setProduct(result);
-				setIsLoading(false);
+			logger.info(`Loading product detail: ${productId}`);
+			try {
+				const encodedProductId = encodeURIComponent(productId);
+				const [loadedProduct, loadedImages, loadedAttributes] = await Promise.all([
+					api<Producto>(`/productos/${encodedProductId}`),
+					api<ProductoImagen[]>(`/productosImagenes?productoId=${encodedProductId}`),
+					api<ProductoAtributo[]>(`/productosAtributos?productoId=${encodedProductId}`),
+				]);
+				if (isActive) {
+					setProduct(loadedProduct);
+					setProductImages(
+						loadedImages
+							.sort((first, second) => first.orden - second.orden)
+							.map((image) => ({ uri: image.url })),
+					);
+					setAttributes(loadedAttributes);
+				}
+				logger.info(`Product detail loaded: ${productId}`);
+			} catch (loadError) {
+				const message = loadError instanceof Error ? loadError.message : "Unknown error";
+				if (isActive) setError(message);
+				logger.error(`Failed to load product detail ${productId}`, loadError);
+			} finally {
+				if (isActive) setIsLoading(false);
 			}
 		};
-
-		loadProduct();
+		void loadProduct();
 		return () => {
-			cancelled = true;
+			isActive = false;
 		};
 	}, [productId]);
 
-	if (!productId || isLoading) return <Text style={styles.message}>Cargando publicación...</Text>;
-	if (!product) return <Text style={styles.message}>La publicación no está disponible.</Text>;
+	if (isLoading) return <Text style={styles.message}>Cargando publicación...</Text>;
+	if (error || !product)
+		return (
+			<View style={styles.messageContainer}>
+				<Message title="La publicación no está disponible" message={error ?? "Producto no encontrado."} />
+			</View>
+		);
+	const isOwner = currentUser && String(currentUser.id) === String(product.usuarioId);
 
-	const productCategory =
-		product.categoryId === 10 ? "Computadoras" : product.categoryId === 11 ? "Libros" : "General";
-	const publicMedia = product.media.filter((item) => item.isPublication !== false);
-	const productImages = publicMedia.filter((item) => item.type === "imagen").map((item) => ({ uri: item.url }));
-	const productVideos = publicMedia.filter((item) => item.type === "video").map((item) => item.url);
-	const modeLabel =
-		product.mode === "venta"
-			? "Venta directa"
-			: product.mode === "intercambio"
-				? "Intercambio"
-				: "Venta e intercambio";
-	const productPrice = product.salePrice ?? product.referenceValue;
-	const supportsExchange = product.mode === "intercambio" || product.mode === "ambas";
-	const supportsSale = product.mode === "venta" || product.mode === "ambas";
-	const requireSession = (open: () => void) => {
+	const handleExchangeRequest = () => {
+		if (onPrimaryAction) {
+			onPrimaryAction();
+			return;
+		}
 		if (!currentUser) {
 			router.push("/auth");
 			return;
 		}
-		open();
+		setProposalMessage("El envío de solicitudes de intercambio se habilitará en una fase posterior.");
 	};
-	const openProposal = onPrimaryAction ?? (() => requireSession(() => setIsProposalOpen(true)));
-	const openPurchase = onSecondaryAction ?? (() => requireSession(() => setIsPurchaseOpen(true)));
 
 	return (
-		<View style={[styles.section, isMobile && styles.mobileSection, style]}>
+		<View style={[styles.section, isTabletDown && styles.mobileSection, style]}>
 			<View style={styles.content}>
 				<DetailsProductBreadcrumb
 					items={[
 						{ label: "Inicio" },
 						{ label: "Marketplace" },
-						{ label: productCategory },
-						{ label: product.title },
+						{ label: categoryNames[String(product.categoriaId)] ?? "General" },
+						{ label: product.titulo },
 					]}
 				/>
-
-				<View style={[styles.columns, isMobile && styles.mobileColumns]}>
+				{!product.estaVisible && (
+					<Message
+						title={isOwner ? "Publicación oculta" : "Publicación no disponible"}
+						message={
+							isOwner
+								? "Esta publicación permanece disponible en tu historial, pero no aparece en Marketplace."
+								: "Este producto no está disponible para nuevas solicitudes."
+						}
+					/>
+				)}
+				{proposalMessage && <Message title="Solicitud pendiente de implementación" message={proposalMessage} />}
+				<View style={[styles.columns, isTabletDown && styles.mobileColumns]}>
 					<View style={styles.mainColumn}>
-						<MediaViewerCard
-							images={productImages.length > 0 ? productImages : images}
-							videos={productVideos}
-							onZoomPress={onZoomPress}
+						<MediaViewerCard images={productImages} videos={[]} onZoomPress={onZoomPress} />
+						<TechnicalSpecsCard
+							specs={attributes.map((attribute) => ({ label: attribute.nombre, value: attribute.valor }))}
 						/>
-						<TechnicalSpecsCard />
-						<DescriptionAcademicContextCard />
+						<DescriptionAcademicContextCard
+							description={product.descripcion}
+							academicContext="Producto publicado para intercambio dentro de la comunidad institucional."
+							contextTitle="Coordinación del intercambio"
+						/>
 					</View>
-
-					<View style={[styles.sideColumn, isMobile && styles.mobileSideColumn]}>
+					<View style={[styles.sideColumn, isTabletDown && styles.mobileSideColumn]}>
 						<CardTransactionProduct
-							primaryBadge={modeLabel}
-							secondaryBadge={product.status === "activo" ? "Disponible" : "No disponible"}
-							title={product.title}
-							price={productPrice === null ? "Valor por definir" : `S/. ${productPrice.toFixed(2)}`}
-							priceDescription="Equivalente o compensación acordada para intercambio justo."
-							primaryActionLabel={supportsExchange ? "Proponer intercambio" : null}
-							secondaryActionLabel={supportsSale ? "Comprar ahora" : null}
+							primaryBadge="Intercambio"
+							secondaryBadge={product.estado}
+							title={product.titulo}
 							reviews={[
+								{ message: product.descripcion },
 								{
-									message: "Entrega presencial coordinada dentro del campus universitario",
-								},
-								{
-									message: "Revisión física del artículo antes de confirmar el pago o permuta",
+									message: `Encuentro en ${siteNames[String(product.sedeId)] ?? "sede institucional"}`,
 								},
 							]}
-							securityMessage="Tus datos y la conversación están protegidos por CampusTrade."
-							onPrimaryAction={openProposal}
-							onSecondaryAction={openPurchase}
+							securityMessage="Verifica el producto antes de confirmar el intercambio."
+							primaryActionLabel={
+								product.estado === "DISPONIBLE" && product.estaVisible ? "Proponer intercambio" : null
+							}
+							onPrimaryAction={handleExchangeRequest}
 						/>
-
 						<InfoAuthorProduct
-							authorName="Carlos Méndez"
-							institution="Universidad Nacional"
-							rating="4.9 estrellas"
-							responseTime="Responde en < 1 hora"
-							location="Campus universitario"
-							authorMessage="Comunidad académica segura: Solo estudiantes con credencial activa coordinan entregas en recintos autorizados."
+							authorName={`Usuario #${product.usuarioId}`}
+							institution={siteNames[String(product.sedeId)] ?? "Sede institucional"}
+							rating="Miembro institucional"
+							responseTime="Coordinación pendiente"
+							location={siteNames[String(product.sedeId)] ?? "Sede institucional"}
+							authorMessage="Los intercambios se coordinan entre miembros de la comunidad."
 						/>
 					</View>
 				</View>
 			</View>
-
-			<ProposalModal
-				visible={isProposalOpen}
-				requestedProduct={product}
-				onClose={() => setIsProposalOpen(false)}
-			/>
-			<PurchaseModal
-				visible={isPurchaseOpen}
-				product={product}
-				onClose={() => setIsPurchaseOpen(false)}
-				onPurchased={() => setProduct((current) => (current ? { ...current, status: "reservado" } : current))}
-			/>
 		</View>
-	);
-}
-
-function ProposalModal({
-	visible,
-	requestedProduct,
-	onClose,
-}: {
-	visible: boolean;
-	requestedProduct: Product;
-	onClose: () => void;
-}) {
-	const router = useRouter();
-	const { availableProducts, isLoading, error, loadAvailableProducts, submitProposal } = useExchangeProposalStore();
-	const currentUser = useAuthStore((state) => state.currentUser);
-	const [selectedProductId, setSelectedProductId] = useState<number | null>(null);
-	const [additionalAmount, setAdditionalAmount] = useState("");
-	const [localError, setLocalError] = useState<string | null>(null);
-	const [submitted, setSubmitted] = useState(false);
-
-	useEffect(() => {
-		if (!visible) return;
-		if (currentUser) loadAvailableProducts(currentUser.id);
-	}, [currentUser, visible, loadAvailableProducts]);
-
-	const handleClose = () => {
-		setSelectedProductId(null);
-		setAdditionalAmount("");
-		setLocalError(null);
-		setSubmitted(false);
-		onClose();
-	};
-
-	const handleSubmit = async () => {
-		if (!currentUser) {
-			setLocalError("Debes iniciar sesión para enviar una propuesta.");
-			return;
-		}
-		setLocalError(null);
-		if (selectedProductId === null) {
-			setLocalError("Selecciona un producto propio para ofrecer.");
-			return;
-		}
-		const parsedAmount = additionalAmount.trim() === "" ? 0 : Number(additionalAmount);
-		if (!Number.isFinite(parsedAmount) || parsedAmount < 0) {
-			setLocalError("El monto adicional debe ser un número mayor o igual a cero.");
-			return;
-		}
-		const proposal = await submitProposal({
-			requestedProductId: requestedProduct.id,
-			offeredProductId: selectedProductId,
-			requesterId: currentUser.id,
-			additionalAmount: parsedAmount,
-		});
-		if (proposal) setSubmitted(true);
-	};
-
-	return (
-		<Modal visible={visible} transparent animationType="fade" onRequestClose={handleClose}>
-			<View style={styles.modalBackdrop}>
-				<View style={styles.modalCard}>
-					{submitted ? (
-						<View style={styles.modalContent}>
-							<Message
-								title="Propuesta enviada"
-								message="La solicitud quedó registrada como pendiente."
-							/>
-							<ButtonRounded onPress={() => router.push("/operations")}>Ver mis operaciones</ButtonRounded>
-							<ButtonOutline onPress={handleClose}>Cerrar</ButtonOutline>
-						</View>
-					) : (
-						<ScrollView contentContainerStyle={styles.modalContent}>
-							<Text style={styles.modalTitle}>Proponer intercambio</Text>
-							<Text style={styles.modalDescription}>Producto solicitado: {requestedProduct.title}</Text>
-							<Text style={styles.fieldLabel}>Selecciona tu producto</Text>
-							{isLoading && (
-								<Message
-									title="Cargando productos"
-									message="Buscando publicaciones disponibles para intercambio."
-								/>
-							)}
-							{!isLoading && availableProducts.length === 0 && (
-								<Message
-									title="No tienes productos disponibles"
-									message="Publica o activa un producto con modalidad de intercambio para continuar."
-								/>
-							)}
-							{availableProducts.map((availableProduct) => (
-								<Pressable
-									key={availableProduct.id}
-									onPress={() => setSelectedProductId(availableProduct.id)}
-									style={[
-										styles.productOption,
-										selectedProductId === availableProduct.id && styles.selectedProductOption,
-									]}
-								>
-									<Text style={styles.productOptionTitle}>{availableProduct.title}</Text>
-									<Text style={styles.productOptionMeta}>
-										Valor referencial: S/. {(availableProduct.referenceValue ?? 0).toFixed(2)}
-									</Text>
-								</Pressable>
-							))}
-							<Text style={styles.fieldLabel}>Monto adicional (opcional)</Text>
-							<Input
-								value={additionalAmount}
-								onChangeText={setAdditionalAmount}
-								placeholder="0.00"
-								keyboardType="decimal-pad"
-							/>
-							{(localError || error) && (
-								<Message
-									title="No se pudo enviar"
-									message={localError ?? error ?? "Intenta nuevamente."}
-								/>
-							)}
-							<View style={styles.modalActions}>
-								<ButtonOutline onPress={handleClose}>Cancelar</ButtonOutline>
-								<ButtonRounded disabled={isLoading} onPress={() => handleSubmit()}>
-									Enviar propuesta
-								</ButtonRounded>
-							</View>
-						</ScrollView>
-					)}
-				</View>
-			</View>
-		</Modal>
-	);
-}
-
-function PurchaseModal({
-	visible,
-	product,
-	onClose,
-	onPurchased,
-}: {
-	visible: boolean;
-	product: Product;
-	onClose: () => void;
-	onPurchased: () => void;
-}) {
-	const router = useRouter();
-	const { isLoading, error, startSale } = useExchangeProposalStore();
-	const currentUser = useAuthStore((state) => state.currentUser);
-	const [submitted, setSubmitted] = useState(false);
-
-	const handleConfirm = async () => {
-		if (!currentUser) return;
-		const transaction = await startSale(product.id, currentUser.id);
-		if (transaction) {
-			onPurchased();
-			setSubmitted(true);
-		}
-	};
-
-	const handleClose = () => {
-		if (isLoading) return;
-		setSubmitted(false);
-		onClose();
-	};
-
-	return (
-		<Modal visible={visible} transparent animationType="fade" onRequestClose={handleClose}>
-			<View style={styles.modalBackdrop}>
-				<View style={styles.modalCard}>
-					{submitted ? (
-						<View style={styles.modalContent}>
-							<Message
-								title="Compra iniciada"
-								message="El producto quedó reservado y la operación está pendiente de respaldo."
-							/>
-							<ButtonRounded onPress={() => router.push("/operations")}>Ver mis operaciones</ButtonRounded>
-							<ButtonOutline onPress={handleClose}>Cerrar</ButtonOutline>
-						</View>
-					) : (
-						<View style={styles.modalContent}>
-							<Text style={styles.modalTitle}>Confirmar compra</Text>
-							<Text style={styles.modalDescription}>Producto: {product.title}</Text>
-							<Text style={styles.modalDescription}>
-								Precio acordado: S/. {(product.salePrice ?? 0).toFixed(2)}
-							</Text>
-							<Text style={styles.modalDescription}>
-								La compra es simulada. El respaldo financiero quedará pendiente y no se procesará ningún
-								pago.
-							</Text>
-							{error && <Message title="No se pudo iniciar la compra" message={error} />}
-							<View style={styles.modalActions}>
-								<ButtonOutline disabled={isLoading} onPress={handleClose}>
-									Cancelar
-								</ButtonOutline>
-								<ButtonRounded disabled={isLoading} onPress={() => handleConfirm()}>
-									Confirmar compra
-								</ButtonRounded>
-							</View>
-						</View>
-					)}
-				</View>
-			</View>
-		</Modal>
 	);
 }
 
@@ -393,107 +179,15 @@ const styles = StyleSheet.create({
 		paddingTop: spacing.xl,
 		paddingHorizontal: spacing["2xl"],
 		paddingBottom: spacing["2xl"],
+		backgroundColor: colors.background.page,
 	},
-	mobileSection: {
-		paddingTop: spacing.lg,
-		paddingHorizontal: spacing.lg,
-	},
-	content: {
-		width: "100%",
-		maxWidth: 1232,
-		alignSelf: "center",
-		gap: spacing.lg,
-	},
-	message: {
-		padding: spacing["2xl"],
-		textAlign: "center",
-	},
-	modalBackdrop: {
-		flex: 1,
-		justifyContent: "center",
-		alignItems: "center",
-		padding: spacing.lg,
-		backgroundColor: "rgba(0, 0, 0, 0.45)",
-	},
-	modalCard: {
-		width: "100%",
-		maxWidth: 560,
-		maxHeight: "90%",
-		backgroundColor: colors.background.surface,
-		borderRadius: radius.lg,
-		borderWidth: 1,
-		borderColor: colors.border.default,
-	},
-	modalContent: {
-		padding: spacing.xl,
-		gap: spacing.md,
-	},
-	modalTitle: {
-		fontFamily: typography.family,
-		fontSize: typography.size.xl,
-		fontWeight: typography.weight.bold,
-		color: colors.text.primary,
-	},
-	modalDescription: {
-		fontFamily: typography.family,
-		fontSize: typography.size.sm,
-		lineHeight: typography.lineHeight.lg,
-		color: colors.text.secondary,
-	},
-	fieldLabel: {
-		fontFamily: typography.family,
-		fontSize: typography.size.sm,
-		fontWeight: typography.weight.semibold,
-		color: colors.text.primary,
-	},
-	productOption: {
-		padding: spacing.md,
-		gap: spacing.xs,
-		borderWidth: 1,
-		borderColor: colors.border.default,
-		borderRadius: radius.md,
-		backgroundColor: colors.background.surface,
-	},
-	selectedProductOption: {
-		borderColor: colors.action.primary,
-		backgroundColor: colors.background.subtle,
-	},
-	productOptionTitle: {
-		fontFamily: typography.family,
-		fontSize: typography.size.sm,
-		fontWeight: typography.weight.semibold,
-		color: colors.text.primary,
-	},
-	productOptionMeta: {
-		fontFamily: typography.family,
-		fontSize: typography.size.xs,
-		color: colors.text.secondary,
-	},
-	modalActions: {
-		flexDirection: "row",
-		justifyContent: "flex-end",
-		gap: spacing.md,
-		flexWrap: "wrap",
-	},
-	columns: {
-		width: "100%",
-		flexDirection: "row",
-		alignItems: "flex-start",
-		gap: spacing["2xl"],
-	},
-	mobileColumns: {
-		flexDirection: "column",
-	},
-	mainColumn: {
-		flex: 1,
-		minWidth: 0,
-		gap: spacing["2xl"],
-	},
-	sideColumn: {
-		width: 389,
-		gap: spacing.lg,
-	},
-	mobileSideColumn: {
-		width: "100%",
-	},
+	mobileSection: { paddingTop: spacing.lg, paddingHorizontal: spacing.lg },
+	content: { width: "100%", maxWidth: 1232, alignSelf: "center", gap: spacing.lg },
+	columns: { width: "100%", flexDirection: "row", alignItems: "flex-start", gap: spacing["2xl"] },
+	mobileColumns: { flexDirection: "column" },
+	mainColumn: { flex: 1, minWidth: 0, gap: spacing.xl },
+	sideColumn: { width: 390, maxWidth: "100%", gap: spacing.xl },
+	mobileSideColumn: { width: "100%" },
+	message: { padding: spacing["2xl"], textAlign: "center" },
+	messageContainer: { padding: spacing["2xl"] },
 });

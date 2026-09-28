@@ -1,7 +1,7 @@
 import { HeaderSections } from "@/components/common/HeaderSections";
 import { Message } from "@/components/common/Message";
 import { ShieldLock, Verified } from "@/components/icons";
-import { MediaType } from "@/schemas/product";
+import { MediaType } from "@/components/common/media.types";
 import { boxShadows, colors, radius, spacing, typography } from "@/theme";
 import { Image } from "expo-image";
 import { createElement } from "react";

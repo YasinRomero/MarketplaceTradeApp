@@ -4,7 +4,7 @@ import { ImageSourcePropType, Platform, Pressable, StyleProp, StyleSheet, View, 
 
 import { Close } from "@/components/icons";
 import { Checkbox } from "@/components/ui/Checkbox";
-import { MediaType } from "@/schemas/product";
+import { MediaType } from "@/components/common/media.types";
 import { boxShadows, colors, radius, spacing } from "@/theme";
 
 export interface GaleryCardSelectProps {

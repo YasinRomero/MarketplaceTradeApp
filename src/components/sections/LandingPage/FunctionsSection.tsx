@@ -18,28 +18,27 @@ export function FunctionsSection() {
 					titleStyle={styles.title}
 				/>
 				<Text style={styles.description}>
-					Una permuta inteligente o compra indirecta diseñada específicamente para la economía y confianza de
-					la comunidad estudiantil.
+					Un intercambio directo diseñado específicamente para la confianza de la comunidad estudiantil.
 				</Text>
 			</View>
 
 			<View style={[styles.cards, isMobile && styles.mobileCards]}>
 				<StepCard
 					step="01"
-					title="Encuentra y revisa el valor"
-					description="Explora los productos y revisa su Precio de referencia. Este valor estandarizado sirve como base exacta para calcular equivalencias en intercambios directos."
+					title="Encuentra un producto"
+					description="Explora publicaciones disponibles y revisa su descripción, estado y sede institucional."
 					tone="red"
 				/>
 				<StepCard
 					step="02"
-					title="Propón tu trueque u oferta"
-					description="Ofrece un artículo propio del mismo valor o complementa la diferencia monetaria de forma segura mediante la plataforma institucional verificada."
+					title="Propón un intercambio"
+					description="Selecciona uno de tus productos disponibles y envía una solicitud de intercambio al propietario."
 					tone="blue"
 				/>
 				<StepCard
 					step="03"
-					title="Entrega en punto oficial"
-					description="Acuerden la entrega presencial dentro del campus institucional (biblioteca central, cafetería principal o caseta de vigilancia autorizada)."
+					title="Encuentro en punto oficial"
+					description="Acuerden un encuentro presencial dentro del campus institucional y confirmen el intercambio por separado."
 					tone="green"
 				/>
 			</View>

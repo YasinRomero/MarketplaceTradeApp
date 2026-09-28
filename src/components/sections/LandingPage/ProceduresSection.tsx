@@ -1,5 +1,5 @@
 import { CardProcedure } from "@/components/common/CardProcedure";
-import { Gavel, IdCard2, PhotoCamera } from "@/components/icons";
+import { IdCard2, PhotoCamera, VerifiedUser } from "@/components/icons";
 import { colors, primitives, responsive, spacing, typography } from "@/theme";
 import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 
@@ -12,11 +12,11 @@ export function ProceduresSection() {
 			<View style={styles.container}>
 				<View style={styles.header}>
 					<Text style={styles.title}>
-						Comercio seguro entre{"\n"}
+						Intercambios seguros entre{"\n"}
 						<Text style={styles.highlightTitle}>compañeros verificados</Text>
 					</Text>
 					<Text style={styles.description}>
-						Implementamos rigurosos estándares de validación para que cada transacción dentro del campus sea
+						Implementamos estándares de validación para que cada intercambio dentro del campus sea
 						transparente, segura y completamente respaldada.
 					</Text>
 				</View>
@@ -40,10 +40,10 @@ export function ProceduresSection() {
 					/>
 					<CardProcedure
 						color="yellow"
-						icon={<Gavel size={24} color={primitives.yellow.main} />}
-						badge="SOPORTE ESCOLAR"
-						title="Moderación de Disputas"
-						description="Mecanismo imparcial de resolución de discrepancias avalado por representantes estudiantiles y la administración universitaria."
+						icon={<VerifiedUser size={24} color={primitives.yellow.main} />}
+						badge="CONFIRMACIÓN MUTUA"
+						title="Confirmación Progresiva"
+						description="Cada participante confirma el intercambio por separado para conservar un historial claro de la operación."
 						style={styles.card}
 					/>
 				</View>

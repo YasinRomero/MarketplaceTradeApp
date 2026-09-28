@@ -72,8 +72,6 @@ export function InputSelect({
 
 	const [isOpen, setIsOpen] = useState(false);
 	const [positionSelectOptions, setPositionSelectOptions] = useState({ left: 0, top: 0, width: 0 });
-	const [selectedValue, setSelectedValue] = useState(value);
-
 	const showLeftIcon = iconPosition === "left" || iconPosition === "both";
 	const showRightIcon = iconPosition === "right" || iconPosition === "both";
 	const hasOptions = options.length > 0;
@@ -106,7 +104,6 @@ export function InputSelect({
 
 	const handleSelect = (option: string) => {
 		if (onChange) onChange(option);
-		setSelectedValue(option);
 		setIsOpen(false);
 	};
 
@@ -129,7 +126,7 @@ export function InputSelect({
 				<View style={styles.valueContainer}>
 					{showLeftIcon && leftIcon && <View style={styles.icon}>{leftIcon}</View>}
 					<Text numberOfLines={1} style={[styles.text, textStyle]}>
-						{selectedValue}
+						{value}
 					</Text>
 				</View>
 
@@ -140,7 +137,7 @@ export function InputSelect({
 				<Modal visible={isOpen} transparent animationType="fade" onRequestClose={() => setIsOpen(false)}>
 					<Pressable style={styles.backdrop} onPress={() => setIsOpen(false)}>
 						<View style={[styles.menu, styles.mobileMenu]}>
-							<InputOptions value={selectedValue} options={options} onPress={handleSelect} />
+							<InputOptions value={value} options={options} onPress={handleSelect} />
 						</View>
 					</Pressable>
 				</Modal>
@@ -161,7 +158,7 @@ export function InputSelect({
 							},
 						]}
 					>
-						<InputOptions value={selectedValue} options={options} onPress={handleSelect} />
+						<InputOptions value={value} options={options} onPress={handleSelect} />
 					</View>
 				</Modal>
 			)}

@@ -1,71 +1,93 @@
 import { CardProduct } from "@/components/common/CardProduct";
 import { LandingParagraph } from "@/components/common/LandingParagraph";
+import { Message } from "@/components/common/Message";
 import { ButtonOutline } from "@/components/ui/Button";
-import { Product } from "@/schemas/product";
-import { useProductStore } from "@/stores/productStore";
+import { api } from "@/lib/api";
+import { logger } from "@/lib/logger";
+import { Producto, ProductoImagen } from "@/schemas/product.schema";
 import { colors, spacing } from "@/theme";
 import { useRouter } from "expo-router";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
 
-const siteNames: Record<number, string> = { 1: "Lima Norte" };
-
-const getModeLabel = (mode: Product["mode"]) =>
-	mode === "venta" ? "Venta" : mode === "intercambio" ? "Intercambio" : "Venta e intercambio";
-
-const formatProductPrice = (product: Product) => {
-	const price = product.salePrice ?? product.referenceValue;
-	return price === null ? "Valor por definir" : `S/. ${price.toFixed(2)}`;
-};
+const siteNames: Record<string, string> = { 1: "Lima Centro", 2: "Lima Norte" };
+const categoryNames: Record<string, string> = { 1: "Tecnología", 2: "Libros" };
 
 export function PublishProductsSection() {
 	const router = useRouter();
-	const { products, loadProducts } = useProductStore();
 	const { width } = useWindowDimensions();
 	const isMobile = width < 768;
+	const [products, setProducts] = useState<Producto[]>([]);
+	const [images, setImages] = useState<ProductoImagen[]>([]);
+	const [isLoading, setIsLoading] = useState(true);
+	const [error, setError] = useState<string | null>(null);
 
 	useEffect(() => {
-		loadProducts();
-	}, [loadProducts]);
+		let isActive = true;
+		const loadRecentProducts = async () => {
+			logger.info("Loading landing products");
+			try {
+				const [response, loadedImages] = await Promise.all([
+					api<Producto[]>("/productos"),
+					api<ProductoImagen[]>("/productosImagenes"),
+				]);
+				const recentProducts = response
+					.filter((product) => product.estaVisible && product.estado === "DISPONIBLE")
+					.sort((first, second) => second.creadoEn.localeCompare(first.creadoEn))
+					.slice(0, 3);
+				if (isActive) {
+					setProducts(recentProducts);
+					setImages(loadedImages);
+				}
+				logger.info(`Landing products loaded: ${recentProducts.length}`);
+			} catch (loadError) {
+				const message = loadError instanceof Error ? loadError.message : "Unknown error";
+				if (isActive) setError(message);
+				logger.error("Failed to load landing products", loadError);
+			} finally {
+				if (isActive) setIsLoading(false);
+			}
+		};
+		void loadRecentProducts();
+		return () => {
+			isActive = false;
+		};
+	}, []);
 
-	const recentProducts = useMemo(
-		() => [...products].sort((first, second) => second.createdAt.localeCompare(first.createdAt)).slice(0, 3),
-		[products],
-	);
+	const firstImageByProduct = useMemo(() => {
+		const directory: Record<string, ProductoImagen> = {};
+		[...images].sort((first, second) => first.orden - second.orden).forEach((image) => {
+			const key = String(image.productoId);
+			if (!directory[key]) directory[key] = image;
+		});
+		return directory;
+	}, [images]);
 
 	return (
 		<View style={styles.section}>
 			<View style={styles.container}>
-				<View style={styles.titleSection}>
-					<LandingParagraph subtitle="VERIFICADOS Y RECIENTES" title="Publicaciones Recientes en el Campus" />
-				</View>
-
+				<LandingParagraph subtitle="VERIFICADOS Y RECIENTES" title="Publicaciones Recientes en el Campus" />
+				{isLoading && <Message title="Cargando publicaciones" message="Consultando productos recientes." />}
+				{error && !isLoading && <Message title="No se pudieron cargar los productos" message={error} />}
+				{!isLoading && !error && products.length === 0 && <Message message="No hay productos disponibles." />}
 				<View style={[styles.grid, isMobile && styles.mobileGrid]}>
-					{recentProducts.map((product) => {
-						const image = product.media.find(
-							(media) => media.type === "imagen" && media.isPublication !== false,
-						);
-
-						return (
-							<CardProduct
-								key={product.id}
-								image={image ? { uri: image.url } : undefined}
-								primaryBadge={getModeLabel(product.mode)}
-								secondaryBadge={siteNames[product.siteId] ?? "Sede institucional"}
-								span="Publicación verificada"
-								title={product.title}
-								description={product.description}
-								price={formatProductPrice(product)}
-								actionLabel="Ver producto"
-								onActionPress={() =>
-									router.push({ pathname: "/productdetails", params: { id: String(product.id) } })
-								}
-								style={styles.card}
-							/>
-						);
-					})}
+					{products.map((product) => (
+						<CardProduct
+							key={product.id}
+							image={firstImageByProduct[String(product.id)] ? { uri: firstImageByProduct[String(product.id)].url } : undefined}
+							primaryBadge="Intercambio"
+							secondaryBadge={siteNames[String(product.sedeId)] ?? "Sede institucional"}
+							span={categoryNames[String(product.categoriaId)] ?? "General"}
+							title={product.titulo}
+							description={product.descripcion}
+							price={product.estado}
+							onActionPress={() =>
+								router.push({ pathname: "/productdetails", params: { id: String(product.id) } })
+							}
+							style={styles.card}
+						/>
+					))}
 				</View>
-
 				<View style={styles.footerAction}>
 					<ButtonOutline onPress={() => router.push("/marketplace")}>Ver más productos</ButtonOutline>
 				</View>
@@ -84,38 +106,9 @@ const styles = StyleSheet.create({
 		borderBottomWidth: 1,
 		borderColor: colors.border.default,
 	},
-
-	container: {
-		width: "100%",
-		maxWidth: 1216,
-		alignSelf: "center",
-		gap: 40,
-	},
-
-	titleSection: {
-		width: "100%",
-	},
-
-	grid: {
-		width: "100%",
-		flexDirection: "row",
-		alignItems: "flex-start",
-		gap: spacing.xl,
-	},
-
-	mobileGrid: {
-		flexDirection: "column",
-		alignItems: "center",
-	},
-
-	card: {
-		flex: 1,
-		maxWidth: 380,
-	},
-
-	footerAction: {
-		width: "100%",
-		alignItems: "center",
-		paddingTop: spacing.sm,
-	},
+	container: { width: "100%", maxWidth: 1216, alignSelf: "center", gap: 40 },
+	grid: { width: "100%", flexDirection: "row", alignItems: "flex-start", gap: spacing.xl },
+	mobileGrid: { flexDirection: "column", alignItems: "center" },
+	card: { flex: 1, maxWidth: 380 },
+	footerAction: { width: "100%", alignItems: "center", paddingTop: spacing.sm },
 });

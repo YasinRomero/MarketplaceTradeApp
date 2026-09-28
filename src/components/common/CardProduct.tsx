@@ -12,7 +12,7 @@ export interface CardProductProps {
 	span: string;
 	title: string;
 	description: string;
-	price: string;
+	price?: string;
 	priceLabel?: string;
 	actionLabel?: string;
 	onActionPress?: () => void;
@@ -27,7 +27,7 @@ export function CardProduct({
 	title,
 	description,
 	price,
-	priceLabel = "PRECIO DE REFERENCIA",
+	priceLabel = "ESTADO",
 	actionLabel = "Ver producto",
 	onActionPress,
 	style,
@@ -57,11 +57,15 @@ export function CardProduct({
 				</View>
 
 				<View style={styles.actions}>
-					<Text numberOfLines={1} style={styles.priceLabel}>
-						{priceLabel}
-					</Text>
+					{price && (
+						<>
+							<Text numberOfLines={1} style={styles.priceLabel}>
+								{priceLabel}
+							</Text>
+							<Text style={styles.price}>{price}</Text>
+						</>
+					)}
 					<View style={styles.priceBlock}>
-						<Text style={styles.price}>{price}</Text>
 						<Button onPress={onActionPress}>{actionLabel}</Button>
 					</View>
 				</View>

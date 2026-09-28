@@ -1,14 +1,18 @@
-import { MarketplaceFilterChip, MarketplaceFilters } from "@/components/common/MarketplaceFilters";
 import { MarketplaceSearchBar } from "@/components/common/MarketplaceSearchBar";
 import { Breadcrumb } from "@/components/ui/Breadcrumb";
-import { colors, spacing } from "@/theme";
+import { Api } from "@/lib/api";
+import { logger } from "@/lib/logger";
+import { colors, responsive, spacing } from "@/theme";
+import { useEffect, useMemo, useState } from "react";
 import { ScrollView, StyleProp, StyleSheet, useWindowDimensions, View, ViewStyle } from "react-native";
 
-export type MarketplaceExchangeType = "Tipo de intercambio" | "Venta" | "Intercambio" | "Ambos";
+interface Sede {
+	id: number | string;
+	nombre: string;
+	estaActivo: boolean;
+}
 
 export interface MarketplaceSectionProps {
-	resultCount?: string | number;
-
 	search: string;
 	onSearchChange: (value: string) => void;
 	onSearch?: (value: string) => void;
@@ -16,92 +20,50 @@ export interface MarketplaceSectionProps {
 	selectedSede: string;
 	onSedeChange: (value: string) => void;
 
-	exchangeType: MarketplaceExchangeType;
-	onExchangeTypeChange: (value: MarketplaceExchangeType) => void;
-
-	sortValue: string;
-	onSortChange: (value: string) => void;
-
 	style?: StyleProp<ViewStyle>;
 }
 
-const institutions = ["Selecciona una sede", "Lima Norte", "Lima Centro", "Lima Sur"];
-
-const exchangeTypes: MarketplaceExchangeType[] = ["Tipo de intercambio", "Venta", "Intercambio", "Ambos"];
-
-const sortOptions = ["Relevancia", "Más recientes", "Menor precio"];
-
 export function MarketplaceSection({
-	resultCount = 0,
-
 	search,
 	onSearchChange,
 	onSearch,
-
 	selectedSede,
 	onSedeChange,
-
-	exchangeType,
-	onExchangeTypeChange,
-	sortValue,
-	onSortChange,
-
 	style,
 }: MarketplaceSectionProps) {
 	const { width } = useWindowDimensions();
-	const isMobile = width < 768;
+	const isTabletDown = responsive.isTabletDown(width);
 
-	const activeFilters: MarketplaceFilterChip[] = [];
+	const [sedes, setSedes] = useState<Sede[]>([]);
 
-	if (selectedSede && selectedSede !== "Selecciona una sede") {
-		activeFilters.push({
-			id: "institution",
-			label: selectedSede,
-		});
-	}
+	useEffect(() => {
+		const loadSedes = async () => {
+			logger.info("Loading active marketplace campuses");
 
-	if (exchangeType && exchangeType !== "Tipo de intercambio") {
-		activeFilters.push({
-			id: "exchange",
-			label: exchangeType,
-		});
-	}
+			try {
+				const response = await Api<Sede[]>("/sedes");
+				const activeSedes = response.filter((sede) => sede.estaActivo);
+				setSedes(activeSedes);
+				logger.info(`Marketplace campuses loaded: ${activeSedes.length}`);
+			} catch (error) {
+				logger.error("Failed to load marketplace campuses", error);
+			}
+		};
 
-	const removeFilter = (id: string) => {
-		if (id === "institution") {
-			onSedeChange("Selecciona una sede");
-		}
+		loadSedes();
+	}, []);
 
-		if (id === "exchange") {
-			onExchangeTypeChange("Tipo de intercambio");
-		}
-	};
-
-	const clearFilters = () => {
-		onSedeChange("Selecciona una sede");
-
-		onExchangeTypeChange("Tipo de intercambio");
-	};
+	const sedeOptions = useMemo(() => ["Selecciona una sede", ...sedes.map((sede) => sede.nombre)], [sedes]);
 
 	return (
-		<View style={[styles.section, isMobile && styles.mobileSection, style]}>
+		<View style={[styles.section, isTabletDown && styles.mobileSection, style]}>
 			<View style={styles.content}>
-				<Breadcrumb
-					items={[
-						{ label: "Inicio" },
-						{
-							label: "Marketplace",
-						},
-						{
-							label: "Productos",
-						},
-					]}
-				/>
+				<Breadcrumb items={[{ label: "Inicio" }, { label: "Marketplace" }, { label: "Productos" }]} />
 
 				<ScrollView
-					horizontal={isMobile}
+					horizontal={isTabletDown}
 					showsHorizontalScrollIndicator={false}
-					contentContainerStyle={isMobile ? styles.wideContent : undefined}
+					contentContainerStyle={isTabletDown ? styles.wideContent : undefined}
 					style={styles.scroller}
 				>
 					<MarketplaceSearchBar
@@ -109,30 +71,8 @@ export function MarketplaceSection({
 						onSearchChange={onSearchChange}
 						onSearchPress={() => onSearch?.(search)}
 						institution={selectedSede}
-						institutionOptions={institutions}
+						institutionOptions={sedeOptions}
 						onInstitutionChange={onSedeChange}
-						exchangeType={exchangeType}
-						exchangeTypeOptions={exchangeTypes}
-						onExchangeChange={(value) => onExchangeTypeChange(value as MarketplaceExchangeType)}
-					/>
-				</ScrollView>
-
-				<ScrollView
-					horizontal={isMobile}
-					showsHorizontalScrollIndicator={false}
-					contentContainerStyle={isMobile ? styles.wideContent : undefined}
-					style={styles.scroller}
-				>
-					<MarketplaceFilters
-						resultCount={resultCount}
-						activeFilters={activeFilters.map((filter) => ({
-							...filter,
-							onRemove: () => removeFilter(filter.id),
-						}))}
-						sortValue={sortValue}
-						sortOptions={sortOptions}
-						onSortChange={onSortChange}
-						onClearFilters={clearFilters}
 					/>
 				</ScrollView>
 			</View>
@@ -147,22 +87,18 @@ const styles = StyleSheet.create({
 		paddingHorizontal: spacing["2xl"],
 		backgroundColor: colors.background.page,
 	},
-
 	mobileSection: {
 		paddingHorizontal: spacing.lg,
 	},
-
 	content: {
 		width: "100%",
 		maxWidth: 1232,
 		alignSelf: "center",
 		gap: spacing.lg,
 	},
-
 	scroller: {
 		width: "100%",
 	},
-
 	wideContent: {
 		width: 1232,
 	},

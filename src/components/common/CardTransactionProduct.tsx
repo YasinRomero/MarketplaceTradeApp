@@ -1,4 +1,4 @@
-import { ChangeCircle, IdCard2, Security, ShoppingBag, VerifiedUser } from "@/components/icons";
+import { ChangeCircle, IdCard2, Security, VerifiedUser } from "@/components/icons";
 import { Badge } from "@/components/ui/Badge/Badge";
 import { BadgeBlack } from "@/components/ui/Badge/BadgeBlack";
 import { ButtonOutline, ButtonRounded } from "@/components/ui/Button";
@@ -15,8 +15,8 @@ export interface CardTransactionProductProps {
 	primaryBadge: string;
 	secondaryBadge: string;
 	title: string;
-	price: string;
-	priceDescription: string;
+	price?: string;
+	priceDescription?: string;
 	reviews: TransactionReview[];
 	securityMessage: string;
 	primaryActionLabel?: string | null;
@@ -35,7 +35,7 @@ export function CardTransactionProduct({
 	reviews,
 	securityMessage,
 	primaryActionLabel = "Solicitar Intercambio",
-	secondaryActionLabel = "Comprar Ahora",
+	secondaryActionLabel = null,
 	onPrimaryAction,
 	onSecondaryAction,
 	style,
@@ -53,12 +53,14 @@ export function CardTransactionProduct({
 				<Text style={styles.title}>{title}</Text>
 			</View>
 
-			<View style={styles.priceSection}>
-				<View style={styles.priceBlock}>
-					<Text style={styles.price}>{price}</Text>
-					<Text style={styles.priceDescription}>{priceDescription}</Text>
+			{price && (
+				<View style={styles.priceSection}>
+					<View style={styles.priceBlock}>
+						<Text style={styles.price}>{price}</Text>
+						{priceDescription && <Text style={styles.priceDescription}>{priceDescription}</Text>}
+					</View>
 				</View>
-			</View>
+			)}
 
 			<View style={styles.reviewsSection}>
 				<View style={styles.reviewCard}>
@@ -94,7 +96,6 @@ export function CardTransactionProduct({
 					{secondaryActionLabel && (
 						<ButtonOutline
 							size="large"
-							icon={<ShoppingBag size={16} color={colors.text.secondary} />}
 							onPress={onSecondaryAction}
 						>
 							{secondaryActionLabel}

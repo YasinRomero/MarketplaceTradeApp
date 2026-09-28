@@ -1,14 +1,15 @@
 import { Login, School } from "@/components/icons";
-import { colors, radius, spacing, typography } from "@/theme";
+import { Api } from "@/lib/api";
+import { logger } from "@/lib/logger";
+import { colors, radius, responsive, spacing, typography } from "@/theme";
 import { useRouter } from "expo-router";
-import { ReactNode } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 
-interface FooterProps {
-	onLoginPress?: () => void;
-	onCategoryPress?: (category: string) => void;
-	onHelpPress?: (item: string) => void;
-	onSocialPress?: (network: string) => void;
+interface Category {
+	id: number | string;
+	nombre: string;
+	estaActivo: boolean;
 }
 
 interface FooterSectionProps {
@@ -22,14 +23,6 @@ interface FooterLinkProps {
 	onPress?: () => void;
 }
 
-const categories = [
-	"Deportes y Equipamiento",
-	"Mobiliario y Estudio",
-	"Material de Laboratorio y Salud",
-	"Libros y Textos Académicos",
-	"Tecnología y Gadgets",
-];
-
 const helpItems = [
 	"Política de Privacidad y Datos",
 	"Preguntas Frecuentes (FAQ)",
@@ -39,7 +32,7 @@ const helpItems = [
 
 function FooterLink({ children, onPress }: FooterLinkProps) {
 	return (
-		<Pressable accessibilityRole="link" onPress={onPress} style={styles.linkButton}>
+		<Pressable onPress={onPress} style={styles.linkButton}>
 			<Text style={styles.link}>{children}</Text>
 		</Pressable>
 	);
@@ -49,21 +42,48 @@ function SocialMark({ children }: { children: string }) {
 	return <Text style={styles.socialMark}>{children}</Text>;
 }
 
-export function Footer({ onLoginPress, onCategoryPress, onHelpPress, onSocialPress }: FooterProps) {
+export function Footer() {
 	const router = useRouter();
-	const goToAuth = onLoginPress ?? (() => router.push("/auth"));
 	const { width } = useWindowDimensions();
-	const isCompact = width < 768;
-	const isNarrow = width < 480;
+	const isTabletDown = responsive.isTabletDown(width);
+	const isMobileDown = responsive.isMobileDown(width);
+
+	const [categories, setCategories] = useState<Category[]>([]);
+
+	useEffect(() => {
+		const loadCategories = async () => {
+			try {
+				const response = await Api<Category[]>("/categorias");
+				const activeCategories = response.filter((category) => category.estaActivo);
+				setCategories(activeCategories);
+				logger.info(`Footer categories loaded: ${activeCategories.length}`);
+			} catch (error) {
+				logger.error("Failed to load footer categories", error);
+			}
+		};
+
+		loadCategories();
+	}, []);
+
+	const goToCategory = (categoryId: number | string) => {
+		router.push({ pathname: "/marketplace", params: { categoryId: String(categoryId) } });
+	};
 
 	return (
 		<View style={styles.footer}>
-			<View style={[styles.container, isCompact && styles.containerCompact, isNarrow && styles.containerNarrow]}>
-				<View style={[styles.information, isCompact && styles.columnCompact]}>
+			<View
+				style={[
+					styles.container,
+					isTabletDown && styles.containerCompact,
+					isMobileDown && styles.containerNarrow,
+				]}
+			>
+				<View style={[styles.information, isTabletDown && styles.columnCompact]}>
 					<View style={styles.logo}>
 						<View style={styles.logoIcon}>
 							<School color={colors.action.primaryForeground} size={24} />
 						</View>
+
 						<Text style={styles.logoText}>Intido</Text>
 					</View>
 
@@ -82,7 +102,6 @@ export function Footer({ onLoginPress, onCategoryPress, onHelpPress, onSocialPre
 								accessibilityLabel={network}
 								accessibilityRole="link"
 								key={network}
-								onPress={() => onSocialPress?.(network)}
 								style={({ pressed }) => [styles.social, pressed && styles.socialPressed]}
 							>
 								<SocialMark>{mark}</SocialMark>
@@ -91,30 +110,30 @@ export function Footer({ onLoginPress, onCategoryPress, onHelpPress, onSocialPre
 					</View>
 				</View>
 
-				<FooterSection title="Categorías" compact={isCompact}>
+				<FooterSection title="Categorías" compact={isTabletDown}>
 					{categories.map((category) => (
-						<FooterLink key={category} onPress={() => onCategoryPress?.(category)}>
-							{category}
+						<FooterLink key={category.id} onPress={() => goToCategory(category.id)}>
+							{category.nombre}
 						</FooterLink>
 					))}
 				</FooterSection>
 
-				<FooterSection title="Ayuda" compact={isCompact}>
+				<FooterSection title="Ayuda" compact={isTabletDown}>
 					{helpItems.map((item) => (
-						<FooterLink key={item} onPress={() => onHelpPress?.(item)}>
-							{item}
-						</FooterLink>
+						<FooterLink key={item}>{item}</FooterLink>
 					))}
 				</FooterSection>
 
-				<View style={[styles.loginSection, isCompact && styles.columnCompact]}>
+				<View style={[styles.loginSection, isTabletDown && styles.columnCompact]}>
 					<Text style={styles.loginTitle}>¿Ya tienes una cuenta?</Text>
+
 					<Text style={styles.description}>
 						Inicia sesión para gestionar tus publicaciones, intercambios y mensajes.
 					</Text>
+
 					<Pressable
 						accessibilityRole="button"
-						onPress={goToAuth}
+						onPress={() => router.push("/auth/login")}
 						style={({ pressed }) => [styles.loginButton, pressed && styles.loginButtonPressed]}
 					>
 						<Login color={colors.action.primaryForeground} size={16} />
@@ -142,7 +161,6 @@ const styles = StyleSheet.create({
 		borderTopWidth: 1,
 		borderTopColor: colors.border.default,
 	},
-
 	container: {
 		width: "100%",
 		maxWidth: 1280,
@@ -154,47 +172,39 @@ const styles = StyleSheet.create({
 		paddingHorizontal: spacing["2xl"],
 		paddingBottom: spacing["4xl"],
 	},
-
 	containerCompact: {
 		flexDirection: "column",
 		gap: spacing["3xl"],
 	},
-
 	containerNarrow: {
 		gap: spacing["2xl"],
 		paddingTop: spacing["2xl"],
 		paddingHorizontal: spacing.lg,
 		paddingBottom: spacing["3xl"],
 	},
-
 	information: {
 		flex: 1,
 		gap: spacing.lg,
 	},
-
 	section: {
 		flex: 1,
 		gap: spacing.lg,
 	},
-
 	loginSection: {
 		flex: 1,
 		gap: spacing.lg,
 	},
-
 	columnCompact: {
 		width: "100%",
 		flexGrow: 0,
 		flexShrink: 0,
 		flexBasis: "auto",
 	},
-
 	logo: {
 		flexDirection: "row",
 		alignItems: "center",
 		gap: spacing.sm,
 	},
-
 	logoIcon: {
 		width: 36,
 		height: 36,
@@ -203,7 +213,6 @@ const styles = StyleSheet.create({
 		backgroundColor: colors.action.primary,
 		borderRadius: radius.lg,
 	},
-
 	logoText: {
 		fontFamily: typography.family,
 		fontSize: typography.size.base,
@@ -211,7 +220,6 @@ const styles = StyleSheet.create({
 		fontWeight: typography.weight.bold,
 		color: colors.text.primary,
 	},
-
 	description: {
 		fontFamily: typography.family,
 		fontSize: typography.size.xs,
@@ -220,13 +228,11 @@ const styles = StyleSheet.create({
 		letterSpacing: 0.12,
 		color: colors.text.secondary,
 	},
-
 	socials: {
 		flexDirection: "row",
 		alignItems: "center",
 		gap: spacing.md,
 	},
-
 	social: {
 		width: 32,
 		height: 32,
@@ -235,11 +241,9 @@ const styles = StyleSheet.create({
 		backgroundColor: colors.background.subtle,
 		borderRadius: radius.full,
 	},
-
 	socialPressed: {
 		opacity: 0.7,
 	},
-
 	socialMark: {
 		fontFamily: typography.family,
 		fontSize: typography.size.xs,
@@ -247,7 +251,6 @@ const styles = StyleSheet.create({
 		fontWeight: typography.weight.bold,
 		color: colors.text.secondary,
 	},
-
 	sectionTitle: {
 		fontFamily: typography.family,
 		fontSize: typography.size.sm,
@@ -256,16 +259,13 @@ const styles = StyleSheet.create({
 		letterSpacing: 0.12,
 		color: colors.text.primary,
 	},
-
 	links: {
 		gap: spacing.sm,
 	},
-
 	linkButton: {
 		minHeight: 20,
 		justifyContent: "center",
 	},
-
 	link: {
 		fontFamily: typography.family,
 		fontSize: typography.size.xs,
@@ -274,7 +274,6 @@ const styles = StyleSheet.create({
 		letterSpacing: 0.12,
 		color: colors.text.secondary,
 	},
-
 	loginTitle: {
 		fontFamily: typography.family,
 		fontSize: typography.size.base,
@@ -282,7 +281,6 @@ const styles = StyleSheet.create({
 		fontWeight: typography.weight.bold,
 		color: colors.text.primary,
 	},
-
 	loginButton: {
 		width: 112,
 		height: 34,
@@ -293,11 +291,9 @@ const styles = StyleSheet.create({
 		backgroundColor: colors.action.primary,
 		borderRadius: radius.sm,
 	},
-
 	loginButtonPressed: {
 		backgroundColor: colors.action.primaryActive,
 	},
-
 	loginLabel: {
 		fontFamily: typography.family,
 		fontSize: typography.size.sm,
