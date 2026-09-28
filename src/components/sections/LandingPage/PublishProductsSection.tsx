@@ -2,9 +2,9 @@ import { CardProduct } from "@/components/common/CardProduct";
 import { LandingParagraph } from "@/components/common/LandingParagraph";
 import { Message } from "@/components/common/Message";
 import { ButtonOutline } from "@/components/ui/Button";
-import { api } from "@/lib/api";
+import { Api } from "@/lib/api";
 import { logger } from "@/lib/logger";
-import { Producto, ProductoImagen } from "@/schemas/product.schema";
+import { ProductImageType, ProductType } from "@/schemas/product.schema";
 import { colors, spacing } from "@/theme";
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
@@ -17,8 +17,8 @@ export function PublishProductsSection() {
 	const router = useRouter();
 	const { width } = useWindowDimensions();
 	const isMobile = width < 768;
-	const [products, setProducts] = useState<Producto[]>([]);
-	const [images, setImages] = useState<ProductoImagen[]>([]);
+	const [products, setProducts] = useState<ProductType[]>([]);
+	const [images, setImages] = useState<ProductImageType[]>([]);
 	const [isLoading, setIsLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
 
@@ -28,12 +28,12 @@ export function PublishProductsSection() {
 			logger.info("Loading landing products");
 			try {
 				const [response, loadedImages] = await Promise.all([
-					api<Producto[]>("/productos"),
-					api<ProductoImagen[]>("/productosImagenes"),
+					Api<ProductType[]>("/productos"),
+					Api<ProductImageType[]>("/productosImagenes"),
 				]);
 				const recentProducts = response
-					.filter((product) => product.estaVisible && product.estado === "DISPONIBLE")
-					.sort((first, second) => second.creadoEn.localeCompare(first.creadoEn))
+					.filter((product: ProductType) => product.estaVisible && product.estado === "DISPONIBLE")
+					.sort((first: ProductType, second: ProductType) => second.creadoEn.localeCompare(first.creadoEn))
 					.slice(0, 3);
 				if (isActive) {
 					setProducts(recentProducts);
@@ -55,8 +55,8 @@ export function PublishProductsSection() {
 	}, []);
 
 	const firstImageByProduct = useMemo(() => {
-		const directory: Record<string, ProductoImagen> = {};
-		[...images].sort((first, second) => first.orden - second.orden).forEach((image) => {
+		const directory: Record<string, ProductImageType> = {};
+		[...images].sort((first: ProductImageType, second: ProductImageType) => first.orden - second.orden).forEach((image: ProductImageType) => {
 			const key = String(image.productoId);
 			if (!directory[key]) directory[key] = image;
 		});

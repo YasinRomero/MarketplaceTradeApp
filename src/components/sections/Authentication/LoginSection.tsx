@@ -48,7 +48,6 @@ export function LoginSection() {
 			const response = await Api<UserType[]>(`/usuarios?correo=${encodeURIComponent(validation.data.correo)}`);
 			const userResult = response[0] ? UserSchema.safeParse(response[0]) : null;
 			const user = userResult?.success ? userResult.data : null;
-			console.log(response, UserSchema.safeParse(response[0]));
 
 			if (!user || user.contrasenaHash !== validation.data.contrasena) {
 				setError("Correo o contraseña incorrectos.");

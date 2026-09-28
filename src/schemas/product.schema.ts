@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+// Identificador de claves foráneas en JSON Server (numérico; string para ids nuevos antes de normalizar).
+export type ApiId = number | string;
+
 export const ProductStatusSchema = z.enum(["DISPONIBLE", "RESERVADO", "INTERCAMBIADO"]);
 
 export const ProductSchema = z.object({
@@ -39,7 +42,15 @@ export const PublicationAttributeSchema = z.object({
 export const PublicationFormSchema = z.object({
 	titulo: z.string().trim().min(3, "El título debe tener al menos 3 caracteres."),
 	descripcion: z.string().trim().min(10, "La descripción debe tener al menos 10 caracteres."),
-	categoriaId: z.number().int().positive(),
+	// El select del formulario entrega el id como string (ApiId | ""); lo coercemos y validamos con mensaje claro.
+	categoriaId: z
+		.union([z.number(), z.string().regex(/^\d+$/, "Selecciona una categoría activa.")], {
+			error: "Selecciona una categoría activa.",
+		})
+		.transform((value) => Number(value))
+		.refine((value) => Number.isInteger(value) && value > 0, {
+			message: "Selecciona una categoría activa.",
+		}),
 	atributos: z.array(PublicationAttributeSchema).optional().default([]),
 	imagenes: z.array(z.string().trim().url("Ingresa una URL de imagen válida.")).optional().default([]),
 });

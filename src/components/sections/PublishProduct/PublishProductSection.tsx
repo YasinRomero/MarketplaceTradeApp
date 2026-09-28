@@ -5,15 +5,15 @@ import {
 	PublicationCategory,
 } from "@/components/common/ProductInformationCard";
 import { ProductPreviewCard } from "@/components/common/ProductPreviewCard";
-import { api } from "@/lib/api";
+import { Api } from "@/lib/api";
 import { logger } from "@/lib/logger";
 import {
 	ApiId,
-	Producto,
-	ProductoAtributo,
-	ProductoImagen,
-	publicationFormSchema,
-	productoSchema,
+	ProductAttributeType,
+	ProductImageType,
+	ProductSchema,
+	ProductType,
+	PublicationFormSchema,
 } from "@/schemas/product.schema";
 import { useAuthStore } from "@/stores/auth.store";
 import { responsive, spacing } from "@/theme";
@@ -70,8 +70,8 @@ export function PublishProductSection({ productId, style }: PublishProductSectio
 			setError(null);
 			setIsAuthorized(true);
 			try {
-				const categoryRequest = api<Categoria[]>("/categorias");
-				const campusRequest = api<Sede>(`/sedes/${encodeURIComponent(String(currentUser.sedeId))}`);
+				const categoryRequest = Api<Categoria[]>("/categorias");
+				const campusRequest = Api<Sede>(`/sedes/${encodeURIComponent(String(currentUser.sedeId))}`);
 				const [loadedCategories, campus] = await Promise.all([categoryRequest, campusRequest]);
 				if (!isActive) return;
 				setCategories(loadedCategories.filter((category) => category.estaActivo));
@@ -81,11 +81,11 @@ export function PublishProductSection({ productId, style }: PublishProductSectio
 				logger.info(`Loading product publication for editing: ${productId}`);
 				const encodedProductId = encodeURIComponent(productId);
 				const [loadedProduct, loadedAttributes, loadedImages] = await Promise.all([
-					api<Producto>(`/productos/${encodedProductId}`),
-					api<ProductoAtributo[]>(`/productosAtributos?productoId=${encodedProductId}`),
-					api<ProductoImagen[]>(`/productosImagenes?productoId=${encodedProductId}`),
+					Api<ProductType>(`/productos/${encodedProductId}`),
+					Api<ProductAttributeType[]>(`/productosAtributos?productoId=${encodedProductId}`),
+					Api<ProductImageType[]>(`/productosImagenes?productoId=${encodedProductId}`),
 				]);
-				const product = productoSchema.parse(loadedProduct);
+				const product = ProductSchema.parse(loadedProduct);
 				if (String(product.usuarioId) !== String(currentUser.id)) {
 					setIsAuthorized(false);
 					setError("No puedes editar una publicación que pertenece a otro usuario.");
@@ -131,27 +131,31 @@ export function PublishProductSection({ productId, style }: PublishProductSectio
 		return firstImage ? { uri: firstImage.trim() } : undefined;
 	}, [form.imagenes]);
 
-	const replaceRelatedData = async (savedProductId: ApiId, attributes: { nombre: string; valor: string }[], images: string[]) => {
+	const replaceRelatedData = async (
+		savedProductId: ApiId,
+		attributes: { nombre: string; valor: string }[],
+		images: string[],
+	) => {
 		if (productId) {
 			const encodedProductId = encodeURIComponent(String(savedProductId));
 			const [currentAttributes, currentImages] = await Promise.all([
-				api<ProductoAtributo[]>(`/productosAtributos?productoId=${encodedProductId}`),
-				api<ProductoImagen[]>(`/productosImagenes?productoId=${encodedProductId}`),
+				Api<ProductAttributeType[]>(`/productosAtributos?productoId=${encodedProductId}`),
+				Api<ProductImageType[]>(`/productosImagenes?productoId=${encodedProductId}`),
 			]);
 			await Promise.all([
-				...currentAttributes.map((attribute) =>
-					api(`/productosAtributos/${encodeURIComponent(String(attribute.id))}`, { method: "DELETE" }),
+				...currentAttributes.map((attribute: ProductAttributeType) =>
+					Api(`/productosAtributos/${encodeURIComponent(String(attribute.id))}`, { method: "DELETE" }),
 				),
-				...currentImages.map((image) =>
-					api(`/productosImagenes/${encodeURIComponent(String(image.id))}`, { method: "DELETE" }),
+				...currentImages.map((image: ProductImageType) =>
+					Api(`/productosImagenes/${encodeURIComponent(String(image.id))}`, { method: "DELETE" }),
 				),
 			]);
 		}
 
 		const createdAt = new Date().toISOString();
 		await Promise.all(
-			attributes.map((attribute) =>
-				api("/productosAtributos", {
+			attributes.map((attribute: { nombre: string; valor: string }) =>
+				Api("/productosAtributos", {
 					method: "POST",
 					headers: { "Content-Type": "application/json" },
 					body: JSON.stringify({ productoId: savedProductId, ...attribute, creadoEn: createdAt }),
@@ -161,8 +165,8 @@ export function PublishProductSection({ productId, style }: PublishProductSectio
 		logger.info(`Product attributes created: ${attributes.length}`);
 
 		await Promise.all(
-			images.map((url, index) =>
-				api("/productosImagenes", {
+			images.map((url: string, index: number) =>
+				Api("/productosImagenes", {
 					method: "POST",
 					headers: { "Content-Type": "application/json" },
 					body: JSON.stringify({ productoId: savedProductId, url, orden: index + 1, creadoEn: createdAt }),
@@ -183,7 +187,7 @@ export function PublishProductSection({ productId, style }: PublishProductSectio
 				.filter((attribute) => attribute.nombre || attribute.valor),
 			imagenes: form.imagenes.map((image) => image.trim()).filter(Boolean),
 		};
-		const validation = publicationFormSchema.safeParse(sanitizedForm);
+		const validation = PublicationFormSchema.safeParse(sanitizedForm);
 		if (!validation.success) {
 			setError(validation.error.issues[0]?.message ?? "Revisa los datos de la publicación.");
 			return;
@@ -196,17 +200,17 @@ export function PublishProductSection({ productId, style }: PublishProductSectio
 		setIsSaving(true);
 		try {
 			const now = new Date().toISOString();
-			let savedProduct: Producto;
+			let savedProduct: ProductType;
 			if (productId) {
-				const currentProduct = productoSchema.parse(
-					await api<Producto>(`/productos/${encodeURIComponent(productId)}`),
+				const currentProduct = ProductSchema.parse(
+					await Api<ProductType>(`/productos/${encodeURIComponent(productId)}`),
 				);
 				if (String(currentProduct.usuarioId) !== String(currentUser.id)) {
 					throw new Error("No puedes editar una publicación que pertenece a otro usuario.");
 				}
 				logger.info(`Updating product publication: ${productId}`);
-				savedProduct = productoSchema.parse(
-					await api<Producto>(`/productos/${encodeURIComponent(productId)}`, {
+				savedProduct = ProductSchema.parse(
+					await Api<ProductType>(`/productos/${encodeURIComponent(productId)}`, {
 						method: "PATCH",
 						headers: { "Content-Type": "application/json" },
 						body: JSON.stringify({
@@ -219,8 +223,8 @@ export function PublishProductSection({ productId, style }: PublishProductSectio
 				);
 			} else {
 				logger.info(`Creating product publication: ${validation.data.titulo}`);
-				savedProduct = productoSchema.parse(
-					await api<Producto>("/productos", {
+				savedProduct = ProductSchema.parse(
+					await Api<ProductType>("/productos", {
 						method: "POST",
 						headers: { "Content-Type": "application/json" },
 						body: JSON.stringify({

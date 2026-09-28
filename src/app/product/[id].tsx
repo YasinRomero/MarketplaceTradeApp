@@ -1,0 +1,28 @@
+import { Footer } from "@/components/common/Footer";
+import { Header } from "@/components/common/Header";
+import { ProductDetailSection } from "@/components/sections/ProductDetail/ProductDetailSection";
+import { useLocalSearchParams } from "expo-router";
+import { ScrollView, StyleSheet } from "react-native";
+
+export default function ProductDetailRoute() {
+	const { id } = useLocalSearchParams<{ id?: string }>();
+	const productId = Array.isArray(id) ? id[0] : id;
+
+	return (
+		<ScrollView style={styles.screen} contentContainerStyle={styles.contentContainer} stickyHeaderIndices={[0]}>
+			<Header />
+			<ProductDetailSection productId={productId} />
+			<Footer />
+		</ScrollView>
+	);
+}
+
+const styles = StyleSheet.create({
+	screen: {
+		width: "100%",
+		flex: 1,
+	},
+	contentContainer: {
+		flexGrow: 1,
+	},
+});

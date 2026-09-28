@@ -13,14 +13,18 @@ interface AuthStore {
 	currentUser: UserSessionType | null;
 	token: string | null;
 	isAuthenticated: boolean;
+	// Indica si la sesión persistida ya fue restaurada (evita parpadeos y guards prematuros).
+	isHydrated: boolean;
 	setSession: (currentUser: UserSessionType, token: string) => void;
 	clearSession: () => void;
+	restoreSession: () => void;
 }
 
 export const useAuthStore = create<AuthStore>((set) => ({
 	token: null,
 	currentUser: null,
 	isAuthenticated: false,
+	isHydrated: false,
 
 	setSession: (currentUser, token) => {
 		try {
@@ -35,7 +39,7 @@ export const useAuthStore = create<AuthStore>((set) => ({
 			logger.error("Failed to persist session", error);
 		}
 
-		set({ currentUser, token, isAuthenticated: true });
+		set({ currentUser, token, isAuthenticated: true, isHydrated: true });
 	},
 
 	clearSession: () => {
@@ -45,6 +49,33 @@ export const useAuthStore = create<AuthStore>((set) => ({
 			logger.error("Failed to clear session");
 		}
 
-		set({ currentUser: null, token: null, isAuthenticated: false });
+		set({ currentUser: null, token: null, isAuthenticated: false, isHydrated: true });
+	},
+
+	restoreSession: () => {
+		if (useAuthStore.getState().isHydrated) return;
+
+		try {
+			const rawSession = getSessionStorage()?.getItem(SESSION_STORAGE_KEY);
+
+			if (rawSession) {
+				const parsedSession = JSON.parse(rawSession) as { currentUser: UserSessionType; token: string };
+
+				if (parsedSession.currentUser && parsedSession.token) {
+					set({
+						currentUser: parsedSession.currentUser,
+						token: parsedSession.token,
+						isAuthenticated: true,
+						isHydrated: true,
+					});
+					logger.info("Session restored");
+					return;
+				}
+			}
+		} catch (error) {
+			logger.error("Failed to restore session", error);
+		}
+
+		set({ isHydrated: true });
 	},
 }));

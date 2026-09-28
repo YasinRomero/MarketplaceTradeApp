@@ -1,153 +1,190 @@
 {
-	"sedes": [
-		{
-			"id": 1,
-			"nombre": "Lima Centro",
-			"direccion": "Lima, Perú",
-			"estaActivo": true,
-			"creadoEn": "2026-09-28T00:00:00Z"
-		},
-		{
-			"id": 2,
-			"nombre": "Lima Norte",
-			"direccion": "Lima, Perú",
-			"estaActivo": true,
-			"creadoEn": "2026-09-28T00:00:00Z"
-		}
-	],
-	"usuarios": [
-		{
-			"id": 1,
-			"sedeId": 1,
-			"nombres": "Ana",
-			"apellidos": "Torres",
-			"correo": "ana@utp.edu.pe",
-			"contrasenaHash": "demo",
-			"rol": "USUARIO",
-			"estaActivo": true,
-			"creadoEn": "2026-09-28T00:00:00Z"
-		},
-		{
-			"id": 2,
-			"sedeId": 2,
-			"nombres": "Luis",
-			"apellidos": "Ramos",
-			"correo": "luis@utp.edu.pe",
-			"contrasenaHash": "demo",
-			"rol": "USUARIO",
-			"estaActivo": true,
-			"creadoEn": "2026-09-28T00:00:00Z"
-		},
-		{
-			"id": 3,
-			"sedeId": 1,
-			"nombres": "Admin",
-			"apellidos": "INTIDO",
-			"correo": "admin@utp.edu.pe",
-			"contrasenaHash": "demo",
-			"rol": "ADMINISTRADOR",
-			"estaActivo": true,
-			"creadoEn": "2026-09-28T00:00:00Z"
-		}
-	],
-	"categorias": [
-		{
-			"id": 1,
-			"nombre": "Tecnología",
-			"descripcion": "Equipos y accesorios tecnológicos.",
-			"estaActivo": true,
-			"creadoEn": "2026-09-28T00:00:00Z"
-		},
-		{
-			"id": 2,
-			"nombre": "Libros",
-			"descripcion": "Libros y material académico.",
-			"estaActivo": true,
-			"creadoEn": "2026-09-28T00:00:00Z"
-		}
-	],
-	"productos": [
-		{
-			"id": 1,
-			"usuarioId": 1,
-			"categoriaId": 1,
-			"sedeId": 1,
-			"titulo": "Calculadora científica",
-			"descripcion": "Calculadora en buen estado.",
-			"estado": "DISPONIBLE",
-			"estaVisible": true,
-			"creadoEn": "2026-09-28T00:00:00Z",
-			"actualizadoEn": null
-		},
-		{
-			"id": 2,
-			"usuarioId": 2,
-			"categoriaId": 1,
-			"sedeId": 2,
-			"titulo": "Audífonos Bluetooth",
-			"descripcion": "Audífonos funcionales con estuche.",
-			"estado": "DISPONIBLE",
-			"estaVisible": true,
-			"creadoEn": "2026-09-28T00:00:00Z",
-			"actualizadoEn": null
-		},
-		{
-			"id": 3,
-			"usuarioId": 2,
-			"categoriaId": 2,
-			"sedeId": 2,
-			"titulo": "Libro de algoritmos",
-			"descripcion": "Libro usado, sin páginas faltantes.",
-			"estado": "DISPONIBLE",
-			"estaVisible": true,
-			"creadoEn": "2026-09-28T00:00:00Z",
-			"actualizadoEn": null
-		}
-	],
-	"productosAtributos": [
-		{
-			"id": 1,
-			"productoId": 1,
-			"nombre": "Marca",
-			"valor": "Casio",
-			"creadoEn": "2026-09-28T00:00:00Z"
-		},
-		{
-			"id": 2,
-			"productoId": 2,
-			"nombre": "Color",
-			"valor": "Negro",
-			"creadoEn": "2026-09-28T00:00:00Z"
-		}
-	],
-	"productosImagenes": [
-		{
-			"id": 1,
-			"productoId": 1,
-			"url": "https://http2.mlstatic.com/D_NQ_NP_725077-MLA99523879508_122025-O.webp",
-			"orden": 1,
-			"creadoEn": "2026-09-28T00:00:00Z"
-		},
-		{
-			"id": 2,
-			"productoId": 2,
-			"url": "https://oechsle.vteximg.com.br/arquivos/ids/24526643-1000-1000/imageUrl_1.jpg?v=639078554742370000",
-			"orden": 1,
-			"creadoEn": "2026-09-28T00:00:00Z"
-		}
-	],
-	"solicitudesIntercambio": [
-		{
-			"id": 1,
-			"usuarioSolicitanteId": 1,
-			"productoSolicitadoId": 2,
-			"productoOfrecidoId": 1,
-			"estado": "PENDIENTE",
-			"creadoEn": "2026-09-28T00:00:00Z",
-			"actualizadoEn": null
-		}
-	],
-	"intercambios": [],
-	"conversaciones": [],
-	"mensajes": []
+  "sedes": [
+    {
+      "id": "1",
+      "nombre": "Lima Centro",
+      "direccion": "Lima, Perú",
+      "estaActivo": true,
+      "creadoEn": "2026-09-28T00:00:00Z"
+    },
+    {
+      "id": "2",
+      "nombre": "Lima Norte",
+      "direccion": "Lima, Perú",
+      "estaActivo": true,
+      "creadoEn": "2026-09-28T00:00:00Z"
+    }
+  ],
+  "usuarios": [
+    {
+      "id": "1",
+      "sedeId": 1,
+      "nombres": "Ana",
+      "apellidos": "Torres",
+      "correo": "ana@utp.edu.pe",
+      "contrasenaHash": "demo",
+      "rol": "USUARIO",
+      "estaActivo": true,
+      "creadoEn": "2026-09-28T00:00:00Z"
+    },
+    {
+      "id": "2",
+      "sedeId": 2,
+      "nombres": "Luis",
+      "apellidos": "Ramos",
+      "correo": "luis@utp.edu.pe",
+      "contrasenaHash": "demo",
+      "rol": "USUARIO",
+      "estaActivo": true,
+      "creadoEn": "2026-09-28T00:00:00Z"
+    },
+    {
+      "id": "3",
+      "sedeId": 1,
+      "nombres": "Admin",
+      "apellidos": "INTIDO",
+      "correo": "admin@utp.edu.pe",
+      "contrasenaHash": "demo",
+      "rol": "ADMINISTRADOR",
+      "estaActivo": true,
+      "creadoEn": "2026-09-28T00:00:00Z"
+    }
+  ],
+  "categorias": [
+    {
+      "id": "1",
+      "nombre": "Tecnología",
+      "descripcion": "Equipos y accesorios tecnológicos.",
+      "estaActivo": true,
+      "creadoEn": "2026-09-28T00:00:00Z"
+    },
+    {
+      "id": "2",
+      "nombre": "Libros",
+      "descripcion": "Libros y material académico.",
+      "estaActivo": true,
+      "creadoEn": "2026-09-28T00:00:00Z"
+    }
+  ],
+  "productos": [
+    {
+      "id": "1",
+      "usuarioId": 1,
+      "categoriaId": 1,
+      "sedeId": 1,
+      "titulo": "Calculadora científica",
+      "descripcion": "Calculadora en buen estado.",
+      "estado": "DISPONIBLE",
+      "estaVisible": true,
+      "creadoEn": "2026-09-28T00:00:00Z",
+      "actualizadoEn": null
+    },
+    {
+      "id": "2",
+      "usuarioId": 2,
+      "categoriaId": 1,
+      "sedeId": 2,
+      "titulo": "Audífonos Bluetooth",
+      "descripcion": "Audífonos funcionales con estuche.",
+      "estado": "DISPONIBLE",
+      "estaVisible": true,
+      "creadoEn": "2026-09-28T00:00:00Z",
+      "actualizadoEn": null
+    },
+    {
+      "id": "3",
+      "usuarioId": 2,
+      "categoriaId": 2,
+      "sedeId": 2,
+      "titulo": "Libro de algoritmos",
+      "descripcion": "Libro usado, sin páginas faltantes.",
+      "estado": "DISPONIBLE",
+      "estaVisible": true,
+      "creadoEn": "2026-09-28T00:00:00Z",
+      "actualizadoEn": null
+    },
+    {
+      "usuarioId": 3,
+      "categoriaId": 1,
+      "sedeId": 1,
+      "titulo": "Minecraft",
+      "descripcion": "minecraft 123456",
+      "estado": "DISPONIBLE",
+      "estaVisible": true,
+      "creadoEn": "2026-09-28T16:21:21.954Z",
+      "actualizadoEn": null,
+      "id": "Q_-5lO71GcM"
+    },
+    {
+      "usuarioId": 3,
+      "categoriaId": 1,
+      "sedeId": 1,
+      "titulo": "Minecraft",
+      "descripcion": "minecraftsjdsadjasdisaisa",
+      "estado": "DISPONIBLE",
+      "estaVisible": true,
+      "creadoEn": "2026-09-28T16:23:19.198Z",
+      "actualizadoEn": null,
+      "id": "2zD2NGyLJ8U"
+    },
+    {
+      "usuarioId": 3,
+      "categoriaId": 1,
+      "sedeId": 1,
+      "titulo": "Minecraft",
+      "descripcion": "minecraftsjdsadjasdisaisa",
+      "estado": "DISPONIBLE",
+      "estaVisible": true,
+      "creadoEn": "2026-09-28T16:23:35.632Z",
+      "actualizadoEn": null,
+      "id": "XnydwX2tgjQ"
+    }
+  ],
+  "productosAtributos": [
+    {
+      "id": "1",
+      "productoId": 1,
+      "nombre": "Marca",
+      "valor": "Casio",
+      "creadoEn": "2026-09-28T00:00:00Z"
+    },
+    {
+      "id": "2",
+      "productoId": 2,
+      "nombre": "Color",
+      "valor": "Negro",
+      "creadoEn": "2026-09-28T00:00:00Z"
+    }
+  ],
+  "productosImagenes": [
+    {
+      "id": "1",
+      "productoId": 1,
+      "url": "https://http2.mlstatic.com/D_NQ_NP_725077-MLA99523879508_122025-O.webp",
+      "orden": 1,
+      "creadoEn": "2026-09-28T00:00:00Z"
+    },
+    {
+      "id": "2",
+      "productoId": 2,
+      "url": "https://oechsle.vteximg.com.br/arquivos/ids/24526643-1000-1000/imageUrl_1.jpg?v=639078554742370000",
+      "orden": 1,
+      "creadoEn": "2026-09-28T00:00:00Z"
+    }
+  ],
+  "solicitudesIntercambio": [
+    {
+      "id": "1",
+      "usuarioSolicitanteId": 1,
+      "productoSolicitadoId": 2,
+      "productoOfrecidoId": 1,
+      "estado": "PENDIENTE",
+      "creadoEn": "2026-09-28T00:00:00Z",
+      "actualizadoEn": null
+    }
+  ],
+  "intercambios": [],
+  "conversaciones": [],
+  "mensajes": [],
+  "$schema": "./node_modules/json-server/schema.json"
 }

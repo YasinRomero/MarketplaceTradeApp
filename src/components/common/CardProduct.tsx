@@ -1,3 +1,4 @@
+import { BadgeBlack } from "@/components/ui/Badge/BadgeBlack";
 import { BadgeWhite } from "@/components/ui/Badge/BadgeWhite";
 import { Button } from "@/components/ui/Button";
 import { colors, primitives, radius, spacing, typography } from "@/theme";
@@ -7,6 +8,8 @@ import { ImageSourcePropType, StyleProp, StyleSheet, Text, View, ViewStyle } fro
 export interface CardProductProps {
 	image?: ImageSourcePropType;
 	badge?: string;
+	primaryBadge?: string;
+	secondaryBadge?: string;
 	span: string;
 	title: string;
 	description: string;
@@ -20,6 +23,8 @@ export interface CardProductProps {
 export function CardProduct({
 	image,
 	badge,
+	primaryBadge,
+	secondaryBadge,
 	span,
 	title,
 	description,
@@ -27,12 +32,25 @@ export function CardProduct({
 	onActionPress,
 	style,
 }: CardProductProps) {
-	console.log(image);
+	const badges = [badge ?? primaryBadge, secondaryBadge].filter(
+		(badgeValue): badgeValue is string => Boolean(badgeValue),
+	);
+
 	return (
 		<View style={[styles.card, style]}>
 			<View style={styles.media}>
 				{image && <Image contentFit="cover" source={image} style={styles.image} />}
-				{badge && <View style={styles.badges}>{badge ? <BadgeWhite>{badge}</BadgeWhite> : <View />}</View>}
+				{badges.length > 0 && (
+					<View style={styles.badges}>
+						{badges.map((badgeValue, badgeIndex) =>
+							badgeIndex === 0 ? (
+								<BadgeWhite key={badgeValue}>{badgeValue}</BadgeWhite>
+							) : (
+								<BadgeBlack key={badgeValue}>{badgeValue}</BadgeBlack>
+							),
+						)}
+					</View>
+				)}
 			</View>
 
 			<View style={styles.content}>

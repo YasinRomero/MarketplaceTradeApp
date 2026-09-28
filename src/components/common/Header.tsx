@@ -1,4 +1,4 @@
-import { Add, KeyboardArrowDown, School } from "@/components/icons";
+import { AccountCircle, Add, Domain, KeyboardArrowDown, News, School, Tune } from "@/components/icons";
 import { ButtonGhost, ButtonRounded } from "@/components/ui/Button";
 import { logger } from "@/lib/logger";
 import { useAuthStore } from "@/stores/auth.store";
@@ -15,7 +15,9 @@ export function Header() {
 	const currentUser = useAuthStore((state) => state.currentUser);
 	const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
 	const clearSession = useAuthStore((state) => state.clearSession);
+	const isAdmin = currentUser?.rol === "ADMINISTRADOR";
 	const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
+	const [isAdminMenuOpen, setIsAdminMenuOpen] = useState(false);
 
 	const fullName = currentUser ? `${currentUser.nombres} ${currentUser.apellidos}`.trim() : "";
 	const initials = fullName
@@ -125,14 +127,68 @@ export function Header() {
 										style={styles.menuItem}
 									>
 										<Text style={styles.menuItemText}>Mis solicitudes</Text>
-									</Pressable>
-
-									<Pressable onPress={handleSignOut} style={[styles.menuItem, styles.signOutItem]}>
+									</Pressable>															<Pressable onPress={handleSignOut} style={[styles.menuItem, styles.signOutItem]}>
 										<Text style={styles.signOutText}>Cerrar sesión</Text>
 									</Pressable>
 								</View>
 							)}
 						</View>
+
+						{isAdmin && (
+							<View style={styles.profileMenuAnchor}>
+								<Pressable
+									accessibilityLabel="Abrir panel de administración"
+									onPress={() => setIsAdminMenuOpen((open) => !open)}
+									style={styles.adminTrigger}
+								>
+									<Tune size={16} color={colors.action.primary} />
+									<Text style={styles.adminTriggerText}>Panel</Text>
+									<KeyboardArrowDown size={16} color={colors.text.secondary} />
+								</Pressable>
+
+								{isAdminMenuOpen && (
+									<View accessibilityLabel="Menú de administración" style={styles.profileMenu}>
+										<Pressable
+											onPress={() => {
+												setIsAdminMenuOpen(false);
+												router.push("/admin/categories");
+											}}
+											style={styles.menuItem}
+										>
+											<View style={styles.adminMenuItem}>
+												<News size={16} color={colors.text.secondary} />
+												<Text style={styles.menuItemText}>Categorías</Text>
+											</View>
+										</Pressable>
+
+										<Pressable
+											onPress={() => {
+												setIsAdminMenuOpen(false);
+												router.push("/admin/locations");
+											}}
+											style={styles.menuItem}
+										>
+											<View style={styles.adminMenuItem}>
+												<Domain size={16} color={colors.text.secondary} />
+												<Text style={styles.menuItemText}>Sedes</Text>
+											</View>
+										</Pressable>
+
+										<Pressable
+											onPress={() => {
+												setIsAdminMenuOpen(false);
+												router.push("/admin/users");
+											}}
+											style={styles.menuItem}
+										>																<View style={styles.adminMenuItem}>
+																	<AccountCircle size={16} color={colors.text.secondary} />
+																	<Text style={styles.menuItemText}>Usuarios</Text>
+																</View>
+										</Pressable>
+									</View>
+								)}
+							</View>
+						)}
 
 						<ButtonRounded
 							icon={<Add size={16} color={colors.action.primaryForeground} />}
@@ -277,6 +333,28 @@ const styles = StyleSheet.create({
 		minHeight: 40,
 		justifyContent: "center",
 		paddingHorizontal: spacing.md,
+	},
+	adminMenuItem: {
+		flexDirection: "row",
+		alignItems: "center",
+		gap: spacing.sm,
+	},
+	adminTrigger: {
+		minHeight: 40,
+		flexDirection: "row",
+		alignItems: "center",
+		gap: spacing.xs,
+		paddingHorizontal: spacing.sm,
+		borderWidth: 1,
+		borderColor: colors.border.default,
+		borderRadius: radius.md,
+		backgroundColor: colors.background.surface,
+	},
+	adminTriggerText: {
+		fontFamily: typography.family,
+		fontSize: typography.size.sm,
+		fontWeight: typography.weight.medium,
+		color: colors.action.primary,
 	},
 	menuItemText: {
 		fontFamily: typography.family,

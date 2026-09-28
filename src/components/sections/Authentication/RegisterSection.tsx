@@ -4,9 +4,11 @@ import { School, VerifiedUser } from "@/components/icons";
 import { ButtonOutline, ButtonRounded } from "@/components/ui/Button";
 import { InputSelect } from "@/components/ui/InputSelect";
 import { Api } from "@/lib/api";
+import { createDemoToken } from "@/lib/jwt";
 import { logger } from "@/lib/logger";
 import { FieldErrors, getFieldErrors } from "@/lib/utils";
-import { RegistrationSchema } from "@/schemas/auth.schema";
+import { RegistrationSchema, UserSessionSchema, UserType } from "@/schemas/auth.schema";
+import { useAuthStore } from "@/stores/auth.store";
 import { boxShadows, colors, radius, responsive, spacing, typography } from "@/theme";
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
@@ -19,11 +21,23 @@ interface Sede {
 	estaActivo: boolean;
 }
 
+interface RegistrationPayload {
+	sedeId: number;
+	nombres: string;
+	apellidos: string;
+	correo: string;
+	contrasenaHash: string;
+	rol: string;
+	estaActivo: boolean;
+	creadoEn: string;
+}
+
 export function RegisterSection() {
 	const router = useRouter();
 	const { width } = useWindowDimensions();
 	const isTabletDown = responsive.isTabletDown(width);
 
+	const setSession = useAuthStore((state) => state.setSession);
 	const [correo, setCorreo] = useState("");
 	const [contrasena, setContrasena] = useState("");
 	const [nombres, setNombres] = useState("");
@@ -65,7 +79,6 @@ export function RegisterSection() {
 	const handleRegistration = async () => {
 		if (isSubmitting) return;
 
-		setIsSubmitting(true);
 		setError(null);
 
 		const validation = RegistrationSchema.safeParse({
@@ -87,7 +100,49 @@ export function RegisterSection() {
 			return;
 		}
 
-		setIsSubmitting(false);
+		setFieldErrors({});
+		setIsSubmitting(true);
+
+		logger.info(`Registration attempt: ${validation.data.correo}`);
+
+		try {
+			const existingUsers = await Api<UserType[]>(`/usuarios?correo=${encodeURIComponent(validation.data.correo)}`);
+
+			if (existingUsers.length > 0) {
+				setError("Ya existe una cuenta con este correo institucional.");
+				logger.warn(`Registration rejected because email is taken: ${validation.data.correo}`);
+				return;
+			}
+
+			const payload: RegistrationPayload = {
+				sedeId: validation.data.sedeId,
+				nombres: validation.data.nombres,
+				apellidos: validation.data.apellidos,
+				correo: validation.data.correo,
+				contrasenaHash: validation.data.contrasena,
+				rol: "USUARIO",
+				estaActivo: true,
+				creadoEn: new Date().toISOString(),
+			};
+
+			const createdUser = await Api<UserType>("/usuarios", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify(payload),
+			});
+
+			const sessionUser = UserSessionSchema.parse(createdUser);
+			setSession(sessionUser, createDemoToken(sessionUser));
+
+			logger.info(`User registered: ${createdUser.correo}`);
+			router.replace("/marketplace");
+		} catch (registrationError) {
+			const message = registrationError instanceof Error ? registrationError.message : "No se pudo registrar.";
+			setError(message);
+			logger.error("Registration failed", registrationError);
+		} finally {
+			setIsSubmitting(false);
+		}
 	};
 
 	return (

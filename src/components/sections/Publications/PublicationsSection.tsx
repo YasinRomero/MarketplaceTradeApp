@@ -3,9 +3,9 @@ import { Message } from "@/components/common/Message";
 import { BadgeBlack } from "@/components/ui/Badge/BadgeBlack";
 import { BadgeWhite } from "@/components/ui/Badge/BadgeWhite";
 import { ButtonOutline, ButtonRounded } from "@/components/ui/Button";
-import { api } from "@/lib/api";
+import { Api } from "@/lib/api";
 import { logger } from "@/lib/logger";
-import { ApiId, Producto, ProductoImagen, productoSchema } from "@/schemas/product.schema";
+import { ApiId, ProductImageType, ProductSchema, ProductType } from "@/schemas/product.schema";
 import { useAuthStore } from "@/stores/auth.store";
 import { colors, radius, responsive, spacing, typography } from "@/theme";
 import { Image } from "expo-image";
@@ -27,9 +27,9 @@ export function PublicationsSection({ style }: PublicationsSectionProps) {
 	const { width } = useWindowDimensions();
 	const isTabletDown = responsive.isTabletDown(width);
 	const currentUser = useAuthStore((state) => state.currentUser);
-	const [products, setProducts] = useState<Producto[]>([]);
+	const [products, setProducts] = useState<ProductType[]>([]);
 	const [categories, setCategories] = useState<Categoria[]>([]);
-	const [images, setImages] = useState<ProductoImagen[]>([]);
+	const [images, setImages] = useState<ProductImageType[]>([]);
 	const [isLoading, setIsLoading] = useState(false);
 	const [hidingProductId, setHidingProductId] = useState<ApiId | null>(null);
 	const [error, setError] = useState<string | null>(null);
@@ -44,9 +44,9 @@ export function PublicationsSection({ style }: PublicationsSectionProps) {
 			setError(null);
 			try {
 				const [loadedProducts, loadedCategories, loadedImages] = await Promise.all([
-					api<Producto[]>(`/productos?usuarioId=${encodeURIComponent(String(currentUser.id))}`),
-					api<Categoria[]>("/categorias"),
-					api<ProductoImagen[]>("/productosImagenes"),
+					Api<ProductType[]>(`/productos?usuarioId=${encodeURIComponent(String(currentUser.id))}`),
+					Api<Categoria[]>("/categorias"),
+					Api<ProductImageType[]>("/productosImagenes"),
 				]);
 				if (isActive) {
 					setProducts(loadedProducts);
@@ -73,7 +73,7 @@ export function PublicationsSection({ style }: PublicationsSectionProps) {
 		[categories],
 	);
 	const firstImageByProduct = useMemo(() => {
-		const directory: Record<string, ProductoImagen> = {};
+		const directory: Record<string, ProductImageType> = {};
 		[...images]
 			.sort((first, second) => first.orden - second.orden)
 			.forEach((image) => {
@@ -83,19 +83,19 @@ export function PublicationsSection({ style }: PublicationsSectionProps) {
 		return directory;
 	}, [images]);
 
-	const handleHide = async (product: Producto) => {
+	const handleHide = async (product: ProductType) => {
 		if (!currentUser || hidingProductId !== null || !product.estaVisible) return;
 		setError(null);
 		setSuccess(null);
 		setHidingProductId(product.id);
 		try {
 			const encodedId = encodeURIComponent(String(product.id));
-			const currentProduct = productoSchema.parse(await api<Producto>(`/productos/${encodedId}`));
+			const currentProduct = ProductSchema.parse(await Api<ProductType>(`/productos/${encodedId}`));
 			if (String(currentProduct.usuarioId) !== String(currentUser.id)) {
 				throw new Error("No puedes ocultar una publicación que pertenece a otro usuario.");
 			}
-			const updatedProduct = productoSchema.parse(
-				await api<Producto>(`/productos/${encodedId}`, {
+			const updatedProduct = ProductSchema.parse(
+				await Api<ProductType>(`/productos/${encodedId}`, {
 					method: "PATCH",
 					headers: { "Content-Type": "application/json" },
 					body: JSON.stringify({ estaVisible: false, actualizadoEn: new Date().toISOString() }),
@@ -137,7 +137,7 @@ export function PublicationsSection({ style }: PublicationsSectionProps) {
 									<Text style={styles.description}>{product.descripcion}</Text>
 									<View style={styles.actions}>
 										<ButtonOutline onPress={() => router.push({ pathname: "/productdetails", params: { id: String(product.id) } })}>Ver</ButtonOutline>
-										{product.estaVisible && <ButtonRounded onPress={() => router.push({ pathname: "/publishproduct", params: { productId: String(product.id) } })}>Editar</ButtonRounded>}
+										{product.estaVisible && <ButtonRounded onPress={() => router.push({ pathname: "/publish", params: { productId: String(product.id) } })}>Editar</ButtonRounded>}
 										{product.estaVisible && <ButtonOutline disabled={hidingProductId !== null} onPress={() => handleHide(product)}>{String(hidingProductId) === String(product.id) ? "Ocultando..." : "Ocultar"}</ButtonOutline>}
 									</View>
 								</View>
