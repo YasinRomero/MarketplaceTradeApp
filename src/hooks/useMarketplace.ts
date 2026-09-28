@@ -48,8 +48,8 @@ export function useMarketplace() {
 				.map((product) => ({
 					...product,
 					image: imagesResponse
-						.filter((image) => Number(image.productoId) === Number(product.id))
-						.sort((a, b) => a.orden - b.orden),
+						.filter((image) => String(image.productoId) === String(product.id))
+						.sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0)),
 				}));
 
 			setProducts(filteredProducts);

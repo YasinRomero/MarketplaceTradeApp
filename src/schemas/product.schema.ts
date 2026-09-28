@@ -1,15 +1,16 @@
 import { z } from "zod";
 
-// Identificador de claves foráneas en JSON Server (numérico; string para ids nuevos antes de normalizar).
 export type ApiId = number | string;
+
+export const ApiIdSchema = z.union([z.number(), z.string()]);
 
 export const ProductStatusSchema = z.enum(["DISPONIBLE", "RESERVADO", "INTERCAMBIADO"]);
 
 export const ProductSchema = z.object({
-	id: z.number().int().positive(),
-	usuarioId: z.number().int().positive(),
-	categoriaId: z.number().int().positive(),
-	sedeId: z.number().int().positive(),
+	id: ApiIdSchema,
+	usuarioId: ApiIdSchema,
+	categoriaId: ApiIdSchema,
+	sedeId: ApiIdSchema,
 	titulo: z.string(),
 	descripcion: z.string(),
 	estado: ProductStatusSchema,
@@ -19,18 +20,18 @@ export const ProductSchema = z.object({
 });
 
 export const ProductAttributeSchema = z.object({
-	id: z.number().int().positive(),
-	productoId: z.number().int().positive(),
+	id: ApiIdSchema,
+	productoId: ApiIdSchema,
 	nombre: z.string(),
 	valor: z.string(),
 	creadoEn: z.string(),
 });
 
 export const ProductImageSchema = z.object({
-	id: z.number().int().positive(),
-	productoId: z.number().int().positive(),
+	id: ApiIdSchema,
+	productoId: ApiIdSchema,
 	url: z.url(),
-	orden: z.number().int(),
+	orden: z.number().int().optional(),
 	creadoEn: z.string(),
 });
 
@@ -42,7 +43,6 @@ export const PublicationAttributeSchema = z.object({
 export const PublicationFormSchema = z.object({
 	titulo: z.string().trim().min(3, "El título debe tener al menos 3 caracteres."),
 	descripcion: z.string().trim().min(10, "La descripción debe tener al menos 10 caracteres."),
-	// El select del formulario entrega el id como string (ApiId | ""); lo coercemos y validamos con mensaje claro.
 	categoriaId: z
 		.union([z.number(), z.string().regex(/^\d+$/, "Selecciona una categoría activa.")], {
 			error: "Selecciona una categoría activa.",

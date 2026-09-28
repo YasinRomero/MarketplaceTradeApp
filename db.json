@@ -138,6 +138,30 @@
       "creadoEn": "2026-09-28T16:23:35.632Z",
       "actualizadoEn": null,
       "id": "XnydwX2tgjQ"
+    },
+    {
+      "usuarioId": 3,
+      "categoriaId": 2,
+      "sedeId": 1,
+      "titulo": "Libros de minecraft",
+      "descripcion": "Son unos libros de minecraft que los tengo hace años",
+      "estado": "DISPONIBLE",
+      "estaVisible": true,
+      "creadoEn": "2026-09-28T16:49:22.988Z",
+      "actualizadoEn": null,
+      "id": "tZtjgx8ygSE"
+    },
+    {
+      "usuarioId": 3,
+      "categoriaId": 2,
+      "sedeId": 1,
+      "titulo": "Libros de minecraft 2",
+      "descripcion": "Son unos libros de minecraft que los tengo hace años",
+      "estado": "DISPONIBLE",
+      "estaVisible": true,
+      "creadoEn": "2026-09-28T17:03:03.058Z",
+      "actualizadoEn": "2026-09-28T17:03:16.525Z",
+      "id": "CooGDMphFqk"
     }
   ],
   "productosAtributos": [
@@ -154,6 +178,13 @@
       "nombre": "Color",
       "valor": "Negro",
       "creadoEn": "2026-09-28T00:00:00Z"
+    },
+    {
+      "productoId": "CooGDMphFqk",
+      "nombre": "Marca",
+      "valor": "Lorito",
+      "creadoEn": "2026-09-28T17:03:16.560Z",
+      "id": "o-1AJY8SzAQ"
     }
   ],
   "productosImagenes": [
@@ -170,6 +201,13 @@
       "url": "https://oechsle.vteximg.com.br/arquivos/ids/24526643-1000-1000/imageUrl_1.jpg?v=639078554742370000",
       "orden": 1,
       "creadoEn": "2026-09-28T00:00:00Z"
+    },
+    {
+      "productoId": "CooGDMphFqk",
+      "url": "https://images.cdn3.buscalibre.com/fit-in/360x360/ee/0b/ee0bdc67aa18d6b3fc3fd9762cd41cbc.jpg",
+      "orden": 1,
+      "creadoEn": "2026-09-28T17:03:16.560Z",
+      "id": "5eoNTZAFeVI"
     }
   ],
   "solicitudesIntercambio": [
