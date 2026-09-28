@@ -1,5 +1,4 @@
 import { ChangeCircle, IdCard2, Security, VerifiedUser } from "@/components/icons";
-import { Badge } from "@/components/ui/Badge/Badge";
 import { BadgeBlack } from "@/components/ui/Badge/BadgeBlack";
 import { ButtonOutline, ButtonRounded } from "@/components/ui/Button";
 import { colors, radius, spacing, typography } from "@/theme";
@@ -13,7 +12,6 @@ export interface TransactionReview {
 
 export interface CardTransactionProductProps {
 	primaryBadge: string;
-	secondaryBadge: string;
 	title: string;
 	price?: string;
 	priceDescription?: string;
@@ -28,7 +26,6 @@ export interface CardTransactionProductProps {
 
 export function CardTransactionProduct({
 	primaryBadge,
-	secondaryBadge,
 	title,
 	price,
 	priceDescription,
@@ -44,9 +41,6 @@ export function CardTransactionProduct({
 		<View style={[styles.card, style]}>
 			<View style={styles.badges}>
 				<BadgeBlack>{primaryBadge}</BadgeBlack>
-				<Badge bordered style={styles.secondaryBadge} textStyle={styles.secondaryBadgeText}>
-					{secondaryBadge}
-				</Badge>
 			</View>
 
 			<View style={styles.titleSection}>
@@ -94,10 +88,7 @@ export function CardTransactionProduct({
 					)}
 
 					{secondaryActionLabel && (
-						<ButtonOutline
-							size="large"
-							onPress={onSecondaryAction}
-						>
+						<ButtonOutline size="large" onPress={onSecondaryAction}>
 							{secondaryActionLabel}
 						</ButtonOutline>
 					)}

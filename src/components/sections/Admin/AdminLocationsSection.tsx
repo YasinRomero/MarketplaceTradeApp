@@ -2,87 +2,66 @@ import { HeaderSections } from "@/components/common/HeaderSections";
 import { InputWithLabel } from "@/components/common/InputWithLabel";
 import { Message } from "@/components/common/Message";
 import { Domain } from "@/components/icons";
+import { BadgeBlack } from "@/components/ui/Badge/BadgeBlack";
+import { BadgeOutline } from "@/components/ui/Badge/BadgeOutline";
 import { ButtonOutline, ButtonRounded } from "@/components/ui/Button";
 import { Api } from "@/lib/api";
 import { logger } from "@/lib/logger";
-import { CampusFormSchema } from "@/schemas/campus.scheme";
+import { CampusFormSchema, CampusType } from "@/schemas/campus.scheme";
+import { useCatalogStore } from "@/stores/catalog.store";
 import { colors, radius, responsive, spacing, typography } from "@/theme";
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
-
-interface AdminCampus {
-	id: number;
-	nombre: string;
-	direccion?: string;
-	estaActivo: boolean;
-	creadoEn: string;
-}
 
 type CampusFormState = {
 	nombre: string;
 	direccion: string;
 };
 
-const emptyForm: CampusFormState = { nombre: "", direccion: "" };
+interface AdminLocationsSectionProps {
+	onUpdated?: () => void;
+}
 
-export function AdminLocationsSection() {
+export function AdminLocationsSection({ onUpdated }: AdminLocationsSectionProps) {
 	const { width } = useWindowDimensions();
 	const isTabletDown = responsive.isTabletDown(width);
 
-	const [campuses, setCampuses] = useState<AdminCampus[]>([]);
-	const [isLoading, setIsLoading] = useState(true);
-	const [error, setError] = useState<string | null>(null);
+	const campuses = useCatalogStore((state) => state.campuses);
+	const isLoading = useCatalogStore((state) => state.isLoading);
+	const error = useCatalogStore((state) => state.error);
+	const loadCatalogs = useCatalogStore((state) => state.loadCatalogs);
+
 	const [formError, setFormError] = useState<string | null>(null);
 	const [success, setSuccess] = useState<string | null>(null);
 	const [isSaving, setIsSaving] = useState(false);
-	const [form, setForm] = useState<CampusFormState>(emptyForm);
+	const [form, setForm] = useState<CampusFormState>({
+		nombre: "",
+		direccion: "",
+	});
 	const [editingId, setEditingId] = useState<number | null>(null);
 	const [workingId, setWorkingId] = useState<number | null>(null);
-	const [reloadKey, setReloadKey] = useState(0);
 
-	// F-20: consultar las sedes institucionales registradas.
 	useEffect(() => {
-		let isActive = true;
-		const loadCampuses = async () => {
-			setIsLoading(true);
-			setError(null);
-
-			try {
-				logger.info("Loading admin campuses");
-				const loadedCampuses = await Api<AdminCampus[]>("/sedes");
-				if (!isActive) return;
-				setCampuses(loadedCampuses);
-				logger.info(`Admin campuses loaded: ${loadedCampuses.length}`);
-			} catch (loadError) {
-				const message = loadError instanceof Error ? loadError.message : "No se pudieron cargar las sedes.";
-				if (isActive) setError(message);
-				logger.error("Failed to load admin campuses", loadError);
-			} finally {
-				if (isActive) setIsLoading(false);
-			}
-		};
-
-		void loadCampuses();
-		return () => {
-			isActive = false;
-		};
-	}, [reloadKey]);
+		void loadCatalogs();
+	}, [loadCatalogs]);
 
 	const resetForm = () => {
-		setForm(emptyForm);
+		setForm({ nombre: "", direccion: "" });
 		setEditingId(null);
 		setFormError(null);
 	};
 
-	const startEdit = (campus: AdminCampus) => {
+	const startEdit = (campus: CampusType) => {
 		setEditingId(campus.id);
 		setForm({ nombre: campus.nombre, direccion: campus.direccion ?? "" });
 		setFormError(null);
 		setSuccess(null);
+		if (onUpdated) onUpdated();
 	};
 
 	const handleSave = async () => {
 		if (isSaving) return;
+
 		setFormError(null);
 		setSuccess(null);
 
@@ -102,8 +81,9 @@ export function AdminLocationsSection() {
 					headers: { "Content-Type": "application/json" },
 					body: JSON.stringify({ ...validation.data, estaActivo: true, creadoEn: new Date().toISOString() }),
 				});
+
 				logger.info(`Campus created: ${validation.data.nombre}`);
-				setSuccess(`La sede \"${validation.data.nombre}\" se registró correctamente.`);
+				setSuccess(`La sede "${validation.data.nombre}" se registró correctamente.`);
 			} else {
 				// F-21: actualizar sede.
 				await Api(`/sedes/${encodeURIComponent(String(editingId))}`, {
@@ -111,12 +91,15 @@ export function AdminLocationsSection() {
 					headers: { "Content-Type": "application/json" },
 					body: JSON.stringify({ nombre: validation.data.nombre, direccion: validation.data.direccion }),
 				});
+
 				logger.info(`Campus updated: ${editingId}`);
-				setSuccess(`La sede \"${validation.data.nombre}\" se actualizó correctamente.`);
+				setSuccess(`La sede "${validation.data.nombre}" se actualizó correctamente.`);
 			}
 
 			resetForm();
-			setReloadKey((key) => key + 1);
+
+			await loadCatalogs();
+			if (onUpdated) onUpdated();
 		} catch (saveError) {
 			const message = saveError instanceof Error ? saveError.message : "No se pudo guardar la sede.";
 			setFormError(message);
@@ -126,9 +109,9 @@ export function AdminLocationsSection() {
 		}
 	};
 
-	// F-22: ocultar/mostrar sede sin eliminarla.
-	const handleToggleActive = async (campus: AdminCampus) => {
+	const handleToggleActive = async (campus: CampusType) => {
 		if (workingId !== null) return;
+
 		setFormError(null);
 		setSuccess(null);
 		setWorkingId(campus.id);
@@ -139,9 +122,12 @@ export function AdminLocationsSection() {
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify({ estaActivo: !campus.estaActivo }),
 			});
+
 			logger.info(`Campus visibility updated: ${campus.id} -> ${!campus.estaActivo}`);
-			setSuccess(`La sede \"${campus.nombre}\" quedó ${campus.estaActivo ? "oculta" : "visible"}.`);
-			setReloadKey((key) => key + 1);
+			setSuccess(`La sede "${campus.nombre}" quedó ${campus.estaActivo ? "oculta" : "visible"}.`);
+
+			await loadCatalogs();
+			if (onUpdated) onUpdated();
 		} catch (toggleError) {
 			const message = toggleError instanceof Error ? toggleError.message : "No se pudo actualizar la sede.";
 			setFormError(message);
@@ -162,7 +148,6 @@ export function AdminLocationsSection() {
 
 				{isLoading && <Message title="Cargando sedes" message="Estamos consultando las sedes." />}
 				{error && !isLoading && <Message title="No se pudieron cargar las sedes" message={error} />}
-
 				{!isLoading && !error && (
 					<>
 						<View style={styles.formCard}>
@@ -176,7 +161,12 @@ export function AdminLocationsSection() {
 							<InputWithLabel
 								label="Nombre"
 								value={form.nombre}
-								onChangeText={(nombre) => setForm((current) => ({ ...current, nombre }))}
+								onChangeText={(nombre) =>
+									setForm((current) => ({
+										...current,
+										nombre,
+									}))
+								}
 								placeholder="Ej. Lima Centro"
 								editable={!isSaving}
 							/>
@@ -184,7 +174,12 @@ export function AdminLocationsSection() {
 							<InputWithLabel
 								label="Dirección"
 								value={form.direccion}
-								onChangeText={(direccion) => setForm((current) => ({ ...current, direccion }))}
+								onChangeText={(direccion) =>
+									setForm((current) => ({
+										...current,
+										direccion,
+									}))
+								}
 								placeholder="Ej. Lima, Perú"
 								editable={!isSaving}
 							/>
@@ -194,8 +189,13 @@ export function AdminLocationsSection() {
 
 							<View style={styles.formActions}>
 								<ButtonRounded disabled={isSaving} onPress={handleSave}>
-									{isSaving ? "Guardando..." : editingId === null ? "Registrar sede" : "Guardar cambios"}
+									{isSaving
+										? "Guardando..."
+										: editingId === null
+											? "Registrar sede"
+											: "Guardar cambios"}
 								</ButtonRounded>
+
 								{editingId !== null && (
 									<ButtonOutline disabled={isSaving} onPress={resetForm}>
 										Cancelar edición
@@ -205,7 +205,10 @@ export function AdminLocationsSection() {
 						</View>
 
 						{campuses.length === 0 && (
-							<Message title="Sin sedes" message="Registra la primera sede institucional de la plataforma." />
+							<Message
+								title="Sin sedes"
+								message="Registra la primera sede institucional de la plataforma."
+							/>
 						)}
 
 						<View style={styles.list}>
@@ -213,34 +216,32 @@ export function AdminLocationsSection() {
 								<View key={campus.id} style={styles.card}>
 									<View style={styles.cardHeader}>
 										<Text style={styles.cardTitle}>{campus.nombre}</Text>
-										<View
-											style={[
-												styles.badge,
-												{ backgroundColor: campus.estaActivo ? colors.card.green.background : colors.background.subtle },
-											]}
-										>
-											<Text
-												style={[
-													styles.badgeText,
-													{ color: campus.estaActivo ? colors.card.green.foreground : colors.text.secondary },
-												]}
-											>
-												{campus.estaActivo ? "Activa" : "Oculta"}
-											</Text>
-										</View>
+
+										{campus.estaActivo ? (
+											<BadgeBlack>Activa</BadgeBlack>
+										) : (
+											<BadgeOutline>Oculta</BadgeOutline>
+										)}
 									</View>
 
 									{campus.direccion && <Text style={styles.cardDetail}>{campus.direccion}</Text>}
 
 									<View style={styles.cardActions}>
-										<ButtonOutline disabled={workingId !== null || isSaving} onPress={() => startEdit(campus)}>
+										<ButtonOutline
+											disabled={workingId !== null || isSaving}
+											onPress={() => startEdit(campus)}
+										>
 											Actualizar
 										</ButtonOutline>
 										<ButtonOutline
 											disabled={workingId !== null || isSaving}
 											onPress={() => handleToggleActive(campus)}
 										>
-											{workingId === campus.id ? "Procesando..." : campus.estaActivo ? "Ocultar" : "Mostrar"}
+											{workingId === campus.id
+												? "Procesando..."
+												: campus.estaActivo
+													? "Ocultar"
+													: "Mostrar"}
 										</ButtonOutline>
 									</View>
 								</View>

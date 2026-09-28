@@ -2,6 +2,8 @@ import { HeaderSections } from "@/components/common/HeaderSections";
 import { InputWithLabel } from "@/components/common/InputWithLabel";
 import { Message } from "@/components/common/Message";
 import { AccountCircle, Tune } from "@/components/icons";
+import { BadgeBlack } from "@/components/ui/Badge/BadgeBlack";
+import { BadgeOutline } from "@/components/ui/Badge/BadgeOutline";
 import { ButtonOutline } from "@/components/ui/Button";
 import { InputSelect } from "@/components/ui/InputSelect";
 import { Api } from "@/lib/api";
@@ -48,7 +50,10 @@ export function AdminUsersSection() {
 
 			try {
 				logger.info("Loading registered users for admin");
-				const [loadedUsers, loadedCampuses] = await Promise.all([Api<UserType[]>("/usuarios"), Api<AdminCampus[]>("/sedes")]);
+				const [loadedUsers, loadedCampuses] = await Promise.all([
+					Api<UserType[]>("/usuarios"),
+					Api<AdminCampus[]>("/sedes"),
+				]);
 				if (!isActive) return;
 				setUsers(loadedUsers);
 				setCampuses(loadedCampuses);
@@ -60,11 +65,12 @@ export function AdminUsersSection() {
 			} finally {
 				if (isActive) setIsLoading(false);
 			}
-		};			void loadUsers();
-			return () => {
-				isActive = false;
-			};
-		}, []);
+		};
+		void loadUsers();
+		return () => {
+			isActive = false;
+		};
+	}, []);
 
 	// F-23: herramientas de búsqueda y filtrado para facilitar la consulta.
 	const filteredUsers = useMemo(() => {
@@ -121,7 +127,9 @@ export function AdminUsersSection() {
 					description="Consulta los usuarios registrados y actualiza su estado cuando corresponda."
 				/>
 
-				{isLoading && <Message title="Cargando usuarios" message="Estamos consultando las cuentas registradas." />}
+				{isLoading && (
+					<Message title="Cargando usuarios" message="Estamos consultando las cuentas registradas." />
+				)}
 				{error && !isLoading && <Message title="No se pudo completar la acción" message={error} />}
 				{success && !isLoading && <Message title="Usuarios actualizados" message={success} />}
 
@@ -170,23 +178,15 @@ export function AdminUsersSection() {
 
 										<View style={styles.cardBadges}>
 											<View style={styles.badge}>
-												<Text style={styles.badgeText}>{ROLE_LABELS[user.rol] ?? user.rol}</Text>
-											</View>
-											<View
-												style={[
-													styles.badge,
-													{ backgroundColor: user.estaActivo ? colors.card.green.background : colors.card.red.background },
-												]}
-											>
-												<Text
-													style={[
-														styles.badgeText,
-														{ color: user.estaActivo ? colors.card.green.foreground : colors.card.red.foreground },
-													]}
-												>
-													{user.estaActivo ? "Activo" : "Inactivo"}
+												<Text style={styles.badgeText}>
+													{ROLE_LABELS[user.rol] ?? user.rol}
 												</Text>
 											</View>
+											{user.estaActivo ? (
+												<BadgeBlack>Activa</BadgeBlack>
+											) : (
+												<BadgeOutline>Oculta</BadgeOutline>
+											)}
 										</View>
 									</View>
 
@@ -195,11 +195,20 @@ export function AdminUsersSection() {
 									</Text>
 
 									{Number(user.id) === Number(currentUserId) ? (
-										<Text style={styles.selfNote}>Esta es tu cuenta; no puedes cambiar tu propio estado.</Text>
+										<Text style={styles.selfNote}>
+											Esta es tu cuenta; no puedes cambiar tu propio estado.
+										</Text>
 									) : (
 										<View style={styles.cardActions}>
-											<ButtonOutline disabled={workingId !== null} onPress={() => handleToggleStatus(user)}>
-												{workingId === user.id ? "Procesando..." : user.estaActivo ? "Desactivar" : "Activar"}
+											<ButtonOutline
+												disabled={workingId !== null}
+												onPress={() => handleToggleStatus(user)}
+											>
+												{workingId === user.id
+													? "Procesando..."
+													: user.estaActivo
+														? "Desactivar"
+														: "Activar"}
 											</ButtonOutline>
 										</View>
 									)}

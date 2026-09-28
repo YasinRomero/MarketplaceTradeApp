@@ -1,5 +1,5 @@
-import { useCatalogStore } from "@/stores/catalog.store";
 import { useAuthStore } from "@/stores/auth.store";
+import { useCatalogStore } from "@/stores/catalog.store";
 import { useFonts } from "expo-font";
 import { Slot } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";

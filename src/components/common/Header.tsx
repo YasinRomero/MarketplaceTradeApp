@@ -1,5 +1,6 @@
-import { AccountCircle, Add, Domain, KeyboardArrowDown, News, School, Tune } from "@/components/icons";
+import { Add, KeyboardArrowDown, School } from "@/components/icons";
 import { ButtonGhost, ButtonRounded } from "@/components/ui/Button";
+import { ROLES } from "@/lib/constants";
 import { logger } from "@/lib/logger";
 import { useAuthStore } from "@/stores/auth.store";
 import { boxShadows, colors, radius, responsive, spacing, typography } from "@/theme";
@@ -15,10 +16,9 @@ export function Header() {
 	const currentUser = useAuthStore((state) => state.currentUser);
 	const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
 	const clearSession = useAuthStore((state) => state.clearSession);
-	const isAdmin = currentUser?.rol === "ADMINISTRADOR";
 	const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
-	const [isAdminMenuOpen, setIsAdminMenuOpen] = useState(false);
 
+	const isAdmin = currentUser?.rol === ROLES.ADMINISTRADOR;
 	const fullName = currentUser ? `${currentUser.nombres} ${currentUser.apellidos}`.trim() : "";
 	const initials = fullName
 		.split(" ")
@@ -34,6 +34,11 @@ export function Header() {
 		router.replace("/auth/login");
 	};
 
+	const handleNavigate = (path: any) => {
+		setIsProfileMenuOpen(false);
+		router.push(path);
+	};
+
 	return (
 		<View style={[styles.header, isMobile && styles.mobileHeader]}>
 			<View style={[styles.maxWidth, isMobile && styles.mobileMaxWidth]}>
@@ -42,7 +47,6 @@ export function Header() {
 						<View style={styles.logoIcon}>
 							<School size={24} color={colors.action.primaryForeground} />
 						</View>
-
 						<Text style={styles.logoText}>Intido</Text>
 					</Pressable>
 
@@ -76,7 +80,6 @@ export function Header() {
 
 						<View style={styles.profileMenuAnchor}>
 							<Pressable
-								accessibilityLabel="Abrir menú de usuario"
 								onPress={() => setIsProfileMenuOpen((open) => !open)}
 								style={[styles.profile, isMobile && styles.mobileProfile]}
 							>
@@ -98,97 +101,54 @@ export function Header() {
 							</Pressable>
 
 							{isProfileMenuOpen && (
-								<View accessibilityLabel="Menú de usuario" style={styles.profileMenu}>
-									<Pressable
-										onPress={() => {
-											setIsProfileMenuOpen(false);
-											router.push("/profile");
-										}}
-										style={styles.menuItem}
-									>
+								<View style={styles.profileMenu}>
+									<Pressable onPress={() => handleNavigate("/profile")} style={styles.menuItem}>
 										<Text style={styles.menuItemText}>Mi perfil</Text>
 									</Pressable>
-
-									<Pressable
-										onPress={() => {
-											setIsProfileMenuOpen(false);
-											router.push("/publications");
-										}}
-										style={styles.menuItem}
-									>
+									<Pressable onPress={() => handleNavigate("/publications")} style={styles.menuItem}>
 										<Text style={styles.menuItemText}>Mis publicaciones</Text>
 									</Pressable>
-
-									<Pressable
-										onPress={() => {
-											setIsProfileMenuOpen(false);
-											router.push("/requests");
-										}}
-										style={styles.menuItem}
-									>
+									<Pressable onPress={() => handleNavigate("/requests")} style={styles.menuItem}>
 										<Text style={styles.menuItemText}>Mis solicitudes</Text>
-									</Pressable>															<Pressable onPress={handleSignOut} style={[styles.menuItem, styles.signOutItem]}>
+									</Pressable>
+
+									{isAdmin && (
+										<>
+											<View style={styles.adminSectionLabel}>
+												<Text style={styles.adminSectionLabelText}>
+													Panel de administración
+												</Text>
+											</View>
+
+											<Pressable
+												onPress={() => handleNavigate("/admin/categories")}
+												style={styles.menuItemAdmin}
+											>
+												<Text style={styles.menuItemText}>Categorías</Text>
+											</Pressable>
+
+											<Pressable
+												onPress={() => handleNavigate("/admin/locations")}
+												style={styles.menuItemAdmin}
+											>
+												<Text style={styles.menuItemText}>Sedes</Text>
+											</Pressable>
+
+											<Pressable
+												onPress={() => handleNavigate("/admin/users")}
+												style={styles.menuItemAdmin}
+											>
+												<Text style={styles.menuItemText}>Usuarios</Text>
+											</Pressable>
+										</>
+									)}
+
+									<Pressable onPress={handleSignOut} style={[styles.menuItem, styles.separatorItem]}>
 										<Text style={styles.signOutText}>Cerrar sesión</Text>
 									</Pressable>
 								</View>
 							)}
 						</View>
-
-						{isAdmin && (
-							<View style={styles.profileMenuAnchor}>
-								<Pressable
-									accessibilityLabel="Abrir panel de administración"
-									onPress={() => setIsAdminMenuOpen((open) => !open)}
-									style={styles.adminTrigger}
-								>
-									<Tune size={16} color={colors.action.primary} />
-									<Text style={styles.adminTriggerText}>Panel</Text>
-									<KeyboardArrowDown size={16} color={colors.text.secondary} />
-								</Pressable>
-
-								{isAdminMenuOpen && (
-									<View accessibilityLabel="Menú de administración" style={styles.profileMenu}>
-										<Pressable
-											onPress={() => {
-												setIsAdminMenuOpen(false);
-												router.push("/admin/categories");
-											}}
-											style={styles.menuItem}
-										>
-											<View style={styles.adminMenuItem}>
-												<News size={16} color={colors.text.secondary} />
-												<Text style={styles.menuItemText}>Categorías</Text>
-											</View>
-										</Pressable>
-
-										<Pressable
-											onPress={() => {
-												setIsAdminMenuOpen(false);
-												router.push("/admin/locations");
-											}}
-											style={styles.menuItem}
-										>
-											<View style={styles.adminMenuItem}>
-												<Domain size={16} color={colors.text.secondary} />
-												<Text style={styles.menuItemText}>Sedes</Text>
-											</View>
-										</Pressable>
-
-										<Pressable
-											onPress={() => {
-												setIsAdminMenuOpen(false);
-												router.push("/admin/users");
-											}}
-											style={styles.menuItem}
-										>																<View style={styles.adminMenuItem}>
-																	<AccountCircle size={16} color={colors.text.secondary} />
-																	<Text style={styles.menuItemText}>Usuarios</Text>
-																</View>
-										</Pressable>
-									</View>
-								)}
-							</View>
-						)}
 
 						<ButtonRounded
 							icon={<Add size={16} color={colors.action.primaryForeground} />}
@@ -215,6 +175,7 @@ const styles = StyleSheet.create({
 		borderBottomWidth: 1,
 		borderBottomColor: colors.border.default,
 	},
+
 	maxWidth: {
 		width: "100%",
 		maxWidth: 1232,
@@ -223,17 +184,20 @@ const styles = StyleSheet.create({
 		alignItems: "center",
 		justifyContent: "space-between",
 	},
+
 	left: {
 		flex: 1,
 		flexDirection: "row",
 		alignItems: "center",
 		gap: spacing["2xl"],
 	},
+
 	logo: {
 		flexDirection: "row",
 		alignItems: "center",
 		gap: spacing.md - 2,
 	},
+
 	logoIcon: {
 		width: 36,
 		height: 36,
@@ -242,6 +206,7 @@ const styles = StyleSheet.create({
 		backgroundColor: colors.action.primary,
 		borderRadius: radius.lg,
 	},
+
 	logoText: {
 		fontFamily: typography.family,
 		fontSize: typography.size.md,
@@ -249,26 +214,31 @@ const styles = StyleSheet.create({
 		fontWeight: typography.weight.bold,
 		color: colors.text.primary,
 	},
+
 	navigation: {
 		flexDirection: "row",
 		alignItems: "center",
 	},
+
 	actions: {
 		flexDirection: "row",
 		alignItems: "center",
 		gap: spacing.sm,
 	},
+
 	loggedActions: {
 		flexDirection: "row",
 		alignItems: "center",
 		gap: spacing.sm,
 	},
+
 	divider: {
 		width: 1,
 		height: 20,
 		marginHorizontal: spacing.xs,
 		backgroundColor: colors.border.default,
 	},
+
 	profile: {
 		minWidth: 233,
 		height: 44,
@@ -279,6 +249,7 @@ const styles = StyleSheet.create({
 		gap: spacing.md - 2,
 		borderRadius: radius.md,
 	},
+
 	avatar: {
 		width: 36,
 		height: 36,
@@ -289,6 +260,7 @@ const styles = StyleSheet.create({
 		borderColor: colors.border.default,
 		borderRadius: radius.full,
 	},
+
 	avatarText: {
 		fontFamily: typography.family,
 		fontSize: typography.size.xs,
@@ -296,9 +268,11 @@ const styles = StyleSheet.create({
 		fontWeight: typography.weight.bold,
 		color: colors.text.primary,
 	},
+
 	profileInfo: {
 		flex: 1,
 	},
+
 	profileName: {
 		fontFamily: typography.family,
 		fontSize: typography.size.sm,
@@ -306,6 +280,7 @@ const styles = StyleSheet.create({
 		fontWeight: typography.weight.bold,
 		color: colors.text.primary,
 	},
+
 	profileEmail: {
 		fontFamily: typography.family,
 		fontSize: typography.size.xs,
@@ -313,10 +288,12 @@ const styles = StyleSheet.create({
 		fontWeight: typography.weight.regular,
 		color: colors.text.secondary,
 	},
+
 	profileMenuAnchor: {
 		position: "relative",
 		zIndex: 2,
 	},
+
 	profileMenu: {
 		position: "absolute",
 		top: 50,
@@ -329,33 +306,20 @@ const styles = StyleSheet.create({
 		borderRadius: radius.md,
 		boxShadow: boxShadows.default,
 	},
+
 	menuItem: {
 		minHeight: 40,
 		justifyContent: "center",
 		paddingHorizontal: spacing.md,
 	},
-	adminMenuItem: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: spacing.sm,
-	},
-	adminTrigger: {
+
+	menuItemAdmin: {
+		marginLeft: spacing.sm,
 		minHeight: 40,
-		flexDirection: "row",
-		alignItems: "center",
-		gap: spacing.xs,
-		paddingHorizontal: spacing.sm,
-		borderWidth: 1,
-		borderColor: colors.border.default,
-		borderRadius: radius.md,
-		backgroundColor: colors.background.surface,
+		justifyContent: "center",
+		paddingHorizontal: spacing.md,
 	},
-	adminTriggerText: {
-		fontFamily: typography.family,
-		fontSize: typography.size.sm,
-		fontWeight: typography.weight.medium,
-		color: colors.action.primary,
-	},
+
 	menuItemText: {
 		fontFamily: typography.family,
 		fontSize: typography.size.sm,
@@ -363,11 +327,12 @@ const styles = StyleSheet.create({
 		fontWeight: typography.weight.medium,
 		color: colors.text.primary,
 	},
-	signOutItem: {
-		marginTop: spacing.xs,
+
+	separatorItem: {
 		borderTopWidth: 1,
 		borderTopColor: colors.border.default,
 	},
+
 	signOutText: {
 		fontFamily: typography.family,
 		fontSize: typography.size.sm,
@@ -375,6 +340,25 @@ const styles = StyleSheet.create({
 		fontWeight: typography.weight.medium,
 		color: colors.action.primary,
 	},
+
+	adminSectionLabel: {
+		marginTop: spacing.xs,
+		paddingTop: spacing.sm,
+		paddingBottom: spacing.xs,
+		paddingHorizontal: spacing.md,
+		borderTopWidth: 1,
+		borderTopColor: colors.border.default,
+	},
+
+	adminSectionLabelText: {
+		fontFamily: typography.family,
+		fontSize: typography.size.xs,
+		lineHeight: typography.lineHeight.sm,
+		fontWeight: typography.weight.bold,
+		color: colors.text.secondary,
+		textTransform: "uppercase",
+	},
+
 	mobileHeader: {
 		paddingHorizontal: spacing.lg,
 		paddingTop: spacing.lg,

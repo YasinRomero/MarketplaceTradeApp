@@ -40,7 +40,7 @@
     },
     {
       "id": "3",
-      "sedeId": 1,
+      "sedeId": 2,
       "nombres": "Admin",
       "apellidos": "INTIDO",
       "correo": "admin@utp.edu.pe",
@@ -64,6 +64,13 @@
       "descripcion": "Libros y material académico.",
       "estaActivo": true,
       "creadoEn": "2026-09-28T00:00:00Z"
+    },
+    {
+      "nombre": "sadasd",
+      "descripcion": "asdasdsd",
+      "estaActivo": false,
+      "creadoEn": "2026-09-28T19:02:01.595Z",
+      "id": "kwWMZRzQ5oo"
     }
   ],
   "productos": [

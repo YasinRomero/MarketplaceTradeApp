@@ -2,18 +2,19 @@ import { Footer } from "@/components/common/Footer";
 import { Header } from "@/components/common/Header";
 import { HeaderSections } from "@/components/common/HeaderSections";
 import { Message } from "@/components/common/Message";
-import { AccountCircle, Verified } from "@/components/icons";
-import { ButtonOutline, ButtonRounded } from "@/components/ui/Button";
 import { SelectLabel } from "@/components/common/SelectLabel";
+import { AccountCircle } from "@/components/icons";
+import { BadgeBlack } from "@/components/ui/Badge/BadgeBlack";
+import { ButtonOutline, ButtonRounded } from "@/components/ui/Button";
 import { Api } from "@/lib/api";
 import { logger } from "@/lib/logger";
 import { UserSessionType } from "@/schemas/auth.schema";
-import { CampusType } from "@/schemas/campus.scheme";
 import { useAuthStore } from "@/stores/auth.store";
+import { useCatalogStore } from "@/stores/catalog.store";
 import { colors, radius, responsive, spacing, typography } from "@/theme";
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 
 export default function ProfileScreen() {
 	const router = useRouter();
@@ -25,52 +26,32 @@ export default function ProfileScreen() {
 	const isHydrated = useAuthStore((state) => state.isHydrated);
 	const setSession = useAuthStore((state) => state.setSession);
 	const clearSession = useAuthStore((state) => state.clearSession);
+	const campuses = useCatalogStore((state) => state.campuses);
+	const isLoadingCatalogs = useCatalogStore((state) => state.isLoading);
+	const catalogError = useCatalogStore((state) => state.error);
+	const loadCatalogs = useCatalogStore((state) => state.loadCatalogs);
 
-	const [campuses, setCampuses] = useState<CampusType[]>([]);
-	const [isLoadingCampuses, setIsLoadingCampuses] = useState(true);
-	const [campusError, setCampusError] = useState<string | null>(null);
-	const [sedeId, setSedeId] = useState<number | null>(currentUser?.sedeId ?? null);
+	const [nombres, setNombres] = useState(() => currentUser?.nombres ?? "");
+	const [apellidos, setApellidos] = useState(() => currentUser?.apellidos ?? "");
+	const [sedeId, setSedeId] = useState<number | null>(() => currentUser?.sedeId ?? null);
 	const [isSaving, setIsSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [success, setSuccess] = useState<string | null>(null);
 
 	useEffect(() => {
-		if (isHydrated && !isAuthenticated) router.replace("/auth");
+		if (isHydrated && !isAuthenticated) {
+			router.replace("/auth");
+		}
 	}, [isAuthenticated, isHydrated, router]);
 
 	useEffect(() => {
-		let isActive = true;
-		const loadCampuses = async () => {
-			logger.info("Loading active campuses for profile");
-			setIsLoadingCampuses(true);
-			setCampusError(null);
+		loadCatalogs();
+	}, [loadCatalogs]);
 
-			try {
-				const loadedCampuses = await Api<CampusType[]>("/sedes");
-				if (!isActive) return;
-				setCampuses(loadedCampuses.filter((campus) => campus.estaActivo));
-				logger.info(`Profile campuses loaded: ${loadedCampuses.length}`);
-			} catch (loadError) {
-				const message = loadError instanceof Error ? loadError.message : "No se pudieron cargar las sedes.";
-				if (isActive) setCampusError(message);
-				logger.error("Failed to load profile campuses", loadError);
-			} finally {
-				if (isActive) setIsLoadingCampuses(false);
-			}
-		};
-
-		void loadCampuses();
-		return () => {
-			isActive = false;
-		};
-	}, []);
-
-	// Sedes activas excluyendo la sede actual del usuario.
 	const otherCampuses = useMemo(
 		() => campuses.filter((campus) => Number(campus.id) !== Number(currentUser?.sedeId)),
 		[campuses, currentUser?.sedeId],
 	);
-
 	const selectedCampusName = useMemo(
 		() => campuses.find((campus) => Number(campus.id) === Number(sedeId))?.nombre ?? "Selecciona una sede",
 		[campuses, sedeId],
@@ -84,10 +65,31 @@ export default function ProfileScreen() {
 		.slice(0, 2)
 		.join("");
 
-	const hasCampusChanges = Boolean(sedeId && currentUser && Number(sedeId) !== Number(currentUser.sedeId));
+	const hasChanges = Boolean(
+		currentUser &&
+		(nombres.trim() !== currentUser.nombres.trim() ||
+			apellidos.trim() !== currentUser.apellidos.trim() ||
+			Number(sedeId) !== Number(currentUser.sedeId)),
+	);
 
-	const handleSaveCampus = async () => {
-		if (!currentUser || isSaving || !sedeId) return;
+	const handleSaveProfile = async () => {
+		if (!currentUser || isSaving || !sedeId) {
+			return;
+		}
+
+		const cleanNames = nombres.trim();
+		const cleanLastNames = apellidos.trim();
+
+		if (!cleanNames) {
+			setError("Ingresa tus nombres.");
+			return;
+		}
+
+		if (!cleanLastNames) {
+			setError("Ingresa tus apellidos.");
+			return;
+		}
+
 		if (!campuses.some((campus) => Number(campus.id) === Number(sedeId))) {
 			setError("Selecciona una sede activa.");
 			return;
@@ -102,34 +104,42 @@ export default function ProfileScreen() {
 			const updatedUser = await Api<UserSessionType>(`/usuarios/${encodedUserId}`, {
 				method: "PATCH",
 				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ sedeId: Number(sedeId) }),
+				body: JSON.stringify({ nombres: cleanNames, apellidos: cleanLastNames, sedeId: Number(sedeId) }),
 			});
 
-			// Refrescamos la sesión con la sede nueva para que publish use la sede correcta.
 			setSession(updatedUser, useAuthStore.getState().token ?? "");
-
-			logger.info(`User campus updated: ${updatedUser.correo} -> ${updatedUser.sedeId}`);
-			setSuccess("Tu sede se actualizó correctamente.");
+			logger.info(`User profile updated: ${updatedUser.correo}`);
+			setSuccess("Tu perfil se actualizó correctamente.");
 		} catch (saveError) {
-			const message = saveError instanceof Error ? saveError.message : "No se pudo actualizar la sede.";
+			const message = saveError instanceof Error ? saveError.message : "No se pudo actualizar el perfil.";
+
 			setError(message);
-			logger.error("Failed to update user campus", saveError);
+
+			logger.error("Failed to update user profile", saveError);
 		} finally {
 			setIsSaving(false);
 		}
 	};
 
 	const handleSignOut = () => {
-		if (currentUser) logger.info(`User logged out: ${currentUser.correo}`);
+		if (currentUser) {
+			logger.info(`User logged out: ${currentUser.correo}`);
+		}
+
 		clearSession();
 		router.replace("/auth/login");
 	};
 
-	if (!isHydrated || !isAuthenticated) return null;
+	if (!isHydrated || !isAuthenticated) {
+		return null;
+	}
+
+	const disabledCampus = isLoadingCatalogs || Boolean(catalogError) || isSaving || otherCampuses.length === 0;
 
 	return (
 		<ScrollView style={styles.screen} contentContainerStyle={styles.contentContainer} stickyHeaderIndices={[0]}>
 			<Header />
+
 			<View style={[styles.section, isTabletDown && styles.mobileSection]}>
 				<View style={styles.container}>
 					<HeaderSections size="2xl" title="Mi perfil" description="Datos de tu cuenta institucional." />
@@ -142,19 +152,12 @@ export default function ProfileScreen() {
 						<View style={styles.info}>
 							<Text style={styles.name}>{fullName}</Text>
 							<Text style={styles.email}>{currentUser?.correo}</Text>
-
 							<View style={styles.badges}>
-								<View style={styles.badge}>
-									<Verified size={14} color={colors.action.primary} />
-									<Text style={styles.badgeText}>{currentUser?.rol}</Text>
-								</View>
-								<View style={styles.badge}>
-									<AccountCircle size={14} color={colors.text.secondary} />
-									<Text style={styles.badgeText}>
-										{campuses.find((campus) => Number(campus.id) === Number(currentUser?.sedeId))?.nombre ??
-											`Sede #${currentUser?.sedeId}`}
-									</Text>
-								</View>
+								<BadgeBlack>{currentUser?.rol ?? "Usuario"}</BadgeBlack>
+								<BadgeBlack>
+									{campuses.find((campus) => Number(campus.id) === Number(currentUser?.sedeId))
+										?.nombre ?? `Sede #${currentUser?.sedeId}`}
+								</BadgeBlack>
 							</View>
 						</View>
 					</View>
@@ -163,31 +166,75 @@ export default function ProfileScreen() {
 						<HeaderSections
 							size="medium"
 							icon={<AccountCircle size={12} color={colors.text.secondary} />}
-							title="Editar sede"
-							description="Tu nombre y correo son proporcionados por tu cuenta institucional; solo puedes cambiar la sede."
+							title="Editar perfil"
+							description="Puedes actualizar tus nombres, apellidos y sede institucional. El correo no puede modificarse."
 						/>
 
-						{campusError && <Message title="No se pudieron cargar las sedes" message={campusError} />}
+						<View style={styles.field}>
+							<Text style={styles.label}>Nombres</Text>
+
+							<TextInput
+								value={nombres}
+								onChangeText={(value) => {
+									setNombres(value);
+									setError(null);
+									setSuccess(null);
+								}}
+								placeholder="Ingresa tus nombres"
+								placeholderTextColor={colors.text.secondary}
+								editable={!isSaving}
+								style={styles.input}
+							/>
+						</View>
+
+						<View style={styles.field}>
+							<Text style={styles.label}>Apellidos</Text>
+
+							<TextInput
+								value={apellidos}
+								onChangeText={(value) => {
+									setApellidos(value);
+									setError(null);
+									setSuccess(null);
+								}}
+								placeholder="Ingresa tus apellidos"
+								placeholderTextColor={colors.text.secondary}
+								editable={!isSaving}
+								style={styles.input}
+							/>
+						</View>
+
+						<View style={styles.field}>
+							<Text style={styles.label}>Correo institucional</Text>
+
+							<TextInput
+								value={currentUser?.correo ?? ""}
+								editable={false}
+								style={[styles.input, styles.disabledInput]}
+							/>
+						</View>
+
+						{catalogError && <Message title="No se pudieron cargar las sedes" message={catalogError} />}
 
 						<SelectLabel
 							label="Sede"
 							value={selectedCampusName}
 							options={otherCampuses.map((campus) => campus.nombre)}
-							disabled={isLoadingCampuses || Boolean(campusError) || isSaving || otherCampuses.length === 0}
+							disabled={disabledCampus}
 							onChange={(name) => {
 								const campus = otherCampuses.find((item) => item.nombre === name);
-								setSedeId(campus ? Number(campus.id) : currentUser?.sedeId ?? null);
+								setSedeId(campus ? Number(campus.id) : (currentUser?.sedeId ?? null));
 								setError(null);
+								setSuccess(null);
 							}}
 						/>
 
-						{isLoadingCampuses && <Text style={styles.helperText}>Cargando sedes activas...</Text>}
-
+						{isLoadingCatalogs && <Text style={styles.helperText}>Cargando sedes activas...</Text>}
 						{error && <Message title="No se pudo guardar" message={error} />}
 						{success && <Message title="Datos actualizados" message={success} />}
 
 						<View style={styles.actions}>
-							<ButtonRounded disabled={!hasCampusChanges || isSaving} onPress={handleSaveCampus}>
+							<ButtonRounded disabled={!hasChanges || isSaving} onPress={handleSaveProfile}>
 								{isSaving ? "Guardando..." : "Guardar cambios"}
 							</ButtonRounded>
 							<ButtonOutline disabled={isSaving} onPress={() => router.push("/publications")}>
@@ -208,6 +255,7 @@ export default function ProfileScreen() {
 					</View>
 				</View>
 			</View>
+
 			<Footer />
 		</ScrollView>
 	);
@@ -218,23 +266,28 @@ const styles = StyleSheet.create({
 		width: "100%",
 		flex: 1,
 	},
+
 	contentContainer: {
 		flexGrow: 1,
 	},
+
 	section: {
 		width: "100%",
 		padding: spacing["2xl"],
 		backgroundColor: colors.background.page,
 	},
+
 	mobileSection: {
 		padding: spacing.lg,
 	},
+
 	container: {
 		width: "100%",
 		maxWidth: 1232,
 		alignSelf: "center",
 		gap: spacing.lg,
 	},
+
 	card: {
 		width: "100%",
 		padding: spacing.xl,
@@ -246,6 +299,7 @@ const styles = StyleSheet.create({
 		borderColor: colors.border.default,
 		borderRadius: radius.xl,
 	},
+
 	avatar: {
 		width: 64,
 		height: 64,
@@ -256,33 +310,39 @@ const styles = StyleSheet.create({
 		borderColor: colors.border.default,
 		borderRadius: radius.full,
 	},
+
 	avatarText: {
 		fontFamily: typography.family,
 		fontSize: typography.size.lg,
 		fontWeight: typography.weight.bold,
 		color: colors.text.primary,
 	},
+
 	info: {
 		flex: 1,
 		gap: spacing.xs,
 	},
+
 	name: {
 		fontFamily: typography.family,
 		fontSize: typography.size.lg,
 		fontWeight: typography.weight.bold,
 		color: colors.text.primary,
 	},
+
 	email: {
 		fontFamily: typography.family,
 		fontSize: typography.size.sm,
 		color: colors.text.secondary,
 	},
+
 	badges: {
 		flexDirection: "row",
 		flexWrap: "wrap",
 		gap: spacing.sm,
 		paddingTop: spacing.xs,
 	},
+
 	badge: {
 		flexDirection: "row",
 		alignItems: "center",
@@ -292,11 +352,13 @@ const styles = StyleSheet.create({
 		backgroundColor: colors.background.subtle,
 		borderRadius: radius.full,
 	},
+
 	badgeText: {
 		fontFamily: typography.family,
 		fontSize: typography.size.xs,
 		color: colors.text.secondary,
 	},
+
 	formCard: {
 		width: "100%",
 		padding: spacing.xl,
@@ -306,15 +368,49 @@ const styles = StyleSheet.create({
 		borderColor: colors.border.default,
 		borderRadius: radius.xl,
 	},
+
+	field: {
+		width: "100%",
+		gap: spacing.xs,
+	},
+
+	label: {
+		fontFamily: typography.family,
+		fontSize: typography.size.sm,
+		fontWeight: typography.weight.medium,
+		color: colors.text.primary,
+	},
+
+	input: {
+		width: "100%",
+		minHeight: 44,
+		paddingHorizontal: spacing.md,
+		paddingVertical: spacing.sm,
+		fontFamily: typography.family,
+		fontSize: typography.size.sm,
+		color: colors.text.primary,
+		backgroundColor: colors.background.surface,
+		borderWidth: 1,
+		borderColor: colors.border.default,
+		borderRadius: radius.md,
+	},
+
+	disabledInput: {
+		backgroundColor: colors.background.subtle,
+		color: colors.text.secondary,
+	},
+
 	helperText: {
 		fontFamily: typography.family,
 		fontSize: typography.size.xs,
 		color: colors.text.secondary,
 	},
+
 	actions: {
 		width: "100%",
 		gap: spacing.sm,
 	},
+
 	signOutButton: {
 		width: "100%",
 		minHeight: 44,
@@ -325,6 +421,7 @@ const styles = StyleSheet.create({
 		borderRadius: radius.md,
 		backgroundColor: colors.background.surface,
 	},
+
 	signOutText: {
 		fontFamily: typography.family,
 		fontSize: typography.size.sm,

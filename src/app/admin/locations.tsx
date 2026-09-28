@@ -1,35 +1,24 @@
 import { Footer } from "@/components/common/Footer";
 import { Header } from "@/components/common/Header";
 import { AdminLocationsSection } from "@/components/sections/Admin/AdminLocationsSection";
-import { Message } from "@/components/common/Message";
-import { useAuthStore } from "@/stores/auth.store";
-import { colors, spacing } from "@/theme";
-import { useRouter } from "expo-router";
-import { useEffect } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { useRef } from "react";
+import { ScrollView, StyleSheet } from "react-native";
 
 export default function AdminLocationsScreen() {
-	const router = useRouter();
-	const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
-	const isHydrated = useAuthStore((state) => state.isHydrated);
-	const isAdmin = useAuthStore((state) => state.currentUser?.rol === "ADMINISTRADOR");
-
-	useEffect(() => {
-		if (isHydrated && !isAuthenticated) router.replace("/auth");
-	}, [isAuthenticated, isHydrated, router]);
-
-	if (!isHydrated || !isAuthenticated) return null;
+	const scrollRef = useRef<ScrollView>(null);
+	const scrollToTop = () => {
+		scrollRef.current?.scrollTo({ y: 0, animated: true });
+	};
 
 	return (
-		<ScrollView style={styles.screen} contentContainerStyle={styles.contentContainer} stickyHeaderIndices={[0]}>
+		<ScrollView
+			ref={scrollRef}
+			style={styles.screen}
+			contentContainerStyle={styles.contentContainer}
+			stickyHeaderIndices={[0]}
+		>
 			<Header />
-			{isAdmin ? (
-				<AdminLocationsSection />
-			) : (
-				<View style={styles.restricted}>
-					<Message title="Acceso restringido" message="Esta sección es solo para administradores." />
-				</View>
-			)}
+			<AdminLocationsSection onUpdated={scrollToTop} />
 			<Footer />
 		</ScrollView>
 	);
@@ -42,11 +31,5 @@ const styles = StyleSheet.create({
 	},
 	contentContainer: {
 		flexGrow: 1,
-	},
-	restricted: {
-		flex: 1,
-		justifyContent: "center",
-		padding: spacing["2xl"],
-		backgroundColor: colors.background.page,
 	},
 });

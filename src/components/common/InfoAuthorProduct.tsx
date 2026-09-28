@@ -1,4 +1,4 @@
-import { AccountCircle, Chronic, Distance, KidStar, School } from "@/components/icons";
+import { AccountCircle, Distance, KidStar, School } from "@/components/icons";
 import { colors, radius, responsive, spacing, typography } from "@/theme";
 import { Image } from "expo-image";
 import { ReactNode } from "react";
@@ -18,8 +18,7 @@ import { Message } from "./Message";
 export interface InfoAuthorProductProps {
 	authorName: string;
 	institution: string;
-	rating: string;
-	responseTime: string;
+	details: string;
 	location: string;
 	authorMessage: string;
 	exchangesLabel?: string;
@@ -32,11 +31,10 @@ export interface InfoAuthorProductProps {
 export function InfoAuthorProduct({
 	authorName,
 	institution,
-	rating,
-	responseTime,
+	details,
 	location,
 	authorMessage,
-	exchangesLabel = "28 intercambios",
+	exchangesLabel,
 	avatar,
 	institutionIcon = <School size={16} color={colors.text.primary} />,
 	style,
@@ -69,15 +67,8 @@ export function InfoAuthorProduct({
 			<View style={styles.metrics}>
 				<MetricRow
 					icon={<KidStar size={12} color={colors.card.yellow.foreground} />}
-					label="Calificación"
-					value={`${rating} (${exchangesLabel})`}
-					valueStyle={valueStyle}
-				/>
-
-				<MetricRow
-					icon={<Chronic size={12} color={colors.text.secondary} />}
-					label="Tiempo de respuesta"
-					value={responseTime}
+					label="Detalles"
+					value={`${details}`}
 					valueStyle={valueStyle}
 				/>
 

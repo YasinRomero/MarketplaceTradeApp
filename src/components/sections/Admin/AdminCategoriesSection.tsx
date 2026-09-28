@@ -2,91 +2,71 @@ import { HeaderSections } from "@/components/common/HeaderSections";
 import { InputWithLabel } from "@/components/common/InputWithLabel";
 import { Message } from "@/components/common/Message";
 import { News } from "@/components/icons";
+import { BadgeBlack } from "@/components/ui/Badge/BadgeBlack";
+import { BadgeOutline } from "@/components/ui/Badge/BadgeOutline";
 import { ButtonOutline, ButtonRounded } from "@/components/ui/Button";
 import { Api } from "@/lib/api";
 import { logger } from "@/lib/logger";
-import { CategoryFormSchema } from "@/schemas/category.schema";
+import { CategoryFormSchema, CategoryType } from "@/schemas/category.schema";
+import { useCatalogStore } from "@/stores/catalog.store";
 import { colors, radius, responsive, spacing, typography } from "@/theme";
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
-
-interface AdminCategory {
-	id: number;
-	nombre: string;
-	descripcion?: string;
-	estaActivo: boolean;
-	creadoEn: string;
-}
 
 type CategoryFormState = {
 	nombre: string;
 	descripcion: string;
 };
 
-const emptyForm: CategoryFormState = { nombre: "", descripcion: "" };
+interface AdminCategoriesSectionProps {
+	onUpdated?: () => void;
+}
 
-export function AdminCategoriesSection() {
+export function AdminCategoriesSection({ onUpdated }: AdminCategoriesSectionProps) {
 	const { width } = useWindowDimensions();
 	const isTabletDown = responsive.isTabletDown(width);
 
-	const [categories, setCategories] = useState<AdminCategory[]>([]);
-	const [isLoading, setIsLoading] = useState(true);
-	const [error, setError] = useState<string | null>(null);
+	const categories = useCatalogStore((state) => state.categories);
+	const isLoading = useCatalogStore((state) => state.isLoading);
+	const error = useCatalogStore((state) => state.error);
+	const loadCatalogs = useCatalogStore((state) => state.loadCatalogs);
+
 	const [formError, setFormError] = useState<string | null>(null);
 	const [success, setSuccess] = useState<string | null>(null);
 	const [isSaving, setIsSaving] = useState(false);
-	const [form, setForm] = useState<CategoryFormState>(emptyForm);
+	const [form, setForm] = useState<CategoryFormState>({
+		nombre: "",
+		descripcion: "",
+	});
 	const [editingId, setEditingId] = useState<number | null>(null);
 	const [workingId, setWorkingId] = useState<number | null>(null);
-	const [reloadKey, setReloadKey] = useState(0);
 
-	// F-16: consultar las categorías registradas.
 	useEffect(() => {
-		let isActive = true;
-		const loadCategories = async () => {
-			setIsLoading(true);
-			setError(null);
-
-			try {
-				logger.info("Loading admin categories");
-				const loadedCategories = await Api<AdminCategory[]>("/categorias");
-				if (!isActive) return;
-				setCategories(loadedCategories);
-				logger.info(`Admin categories loaded: ${loadedCategories.length}`);
-			} catch (loadError) {
-				const message = loadError instanceof Error ? loadError.message : "No se pudieron cargar las categorías.";
-				if (isActive) setError(message);
-				logger.error("Failed to load admin categories", loadError);
-			} finally {
-				if (isActive) setIsLoading(false);
-			}
-		};
-
-		void loadCategories();
-		return () => {
-			isActive = false;
-		};
-	}, [reloadKey]);
+		void loadCatalogs();
+	}, [loadCatalogs]);
 
 	const resetForm = () => {
-		setForm(emptyForm);
+		setForm({ nombre: "", descripcion: "" });
 		setEditingId(null);
 		setFormError(null);
 	};
 
-	const startEdit = (category: AdminCategory) => {
+	const startEdit = (category: CategoryType) => {
 		setEditingId(category.id);
 		setForm({ nombre: category.nombre, descripcion: category.descripcion ?? "" });
 		setFormError(null);
 		setSuccess(null);
+		if (onUpdated) onUpdated();
 	};
 
 	const handleSave = async () => {
 		if (isSaving) return;
+
 		setFormError(null);
 		setSuccess(null);
 
 		const validation = CategoryFormSchema.safeParse(form);
+
 		if (!validation.success) {
 			setFormError(validation.error.issues[0]?.message ?? "Revisa los datos de la categoría.");
 			return;
@@ -96,27 +76,29 @@ export function AdminCategoriesSection() {
 
 		try {
 			if (editingId === null) {
-				// F-15: registrar categoría.
 				await Api("/categorias", {
 					method: "POST",
 					headers: { "Content-Type": "application/json" },
 					body: JSON.stringify({ ...validation.data, estaActivo: true, creadoEn: new Date().toISOString() }),
 				});
+
 				logger.info(`Category created: ${validation.data.nombre}`);
-				setSuccess(`La categoría \"${validation.data.nombre}\" se registró correctamente.`);
+				setSuccess(`La categoría "${validation.data.nombre}" se registró correctamente.`);
 			} else {
-				// F-17: actualizar categoría.
 				await Api(`/categorias/${encodeURIComponent(String(editingId))}`, {
 					method: "PATCH",
 					headers: { "Content-Type": "application/json" },
 					body: JSON.stringify({ nombre: validation.data.nombre, descripcion: validation.data.descripcion }),
 				});
+
 				logger.info(`Category updated: ${editingId}`);
-				setSuccess(`La categoría \"${validation.data.nombre}\" se actualizó correctamente.`);
+				setSuccess(`La categoría "${validation.data.nombre}" se actualizó correctamente.`);
 			}
 
 			resetForm();
-			setReloadKey((key) => key + 1);
+
+			await loadCatalogs();
+			if (onUpdated) onUpdated();
 		} catch (saveError) {
 			const message = saveError instanceof Error ? saveError.message : "No se pudo guardar la categoría.";
 			setFormError(message);
@@ -126,9 +108,9 @@ export function AdminCategoriesSection() {
 		}
 	};
 
-	// F-18: ocultar/mostrar categoría sin eliminarla.
-	const handleToggleActive = async (category: AdminCategory) => {
+	const handleToggleActive = async (category: CategoryType) => {
 		if (workingId !== null) return;
+
 		setFormError(null);
 		setSuccess(null);
 		setWorkingId(category.id);
@@ -139,9 +121,12 @@ export function AdminCategoriesSection() {
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify({ estaActivo: !category.estaActivo }),
 			});
+
 			logger.info(`Category visibility updated: ${category.id} -> ${!category.estaActivo}`);
-			setSuccess(`La categoría \"${category.nombre}\" quedó ${category.estaActivo ? "oculta" : "visible"}.`);
-			setReloadKey((key) => key + 1);
+			setSuccess(`La categoría "${category.nombre}" quedó ${category.estaActivo ? "oculta" : "visible"}.`);
+
+			await loadCatalogs();
+			if (onUpdated) onUpdated();
 		} catch (toggleError) {
 			const message = toggleError instanceof Error ? toggleError.message : "No se pudo actualizar la categoría.";
 			setFormError(message);
@@ -162,21 +147,27 @@ export function AdminCategoriesSection() {
 
 				{isLoading && <Message title="Cargando categorías" message="Estamos consultando el catálogo." />}
 				{error && !isLoading && <Message title="No se pudieron cargar las categorías" message={error} />}
-
 				{!isLoading && !error && (
 					<>
 						<View style={styles.formCard}>
 							<HeaderSections
 								size="medium"
 								icon={<News size={12} color={colors.text.secondary} />}
-								title={editingId === null ? "Registrar categoría" : `Actualizar categoría #${editingId}`}
+								title={
+									editingId === null ? "Registrar categoría" : `Actualizar categoría #${editingId}`
+								}
 								description="Las categorías activas están disponibles al publicar productos."
 							/>
 
 							<InputWithLabel
 								label="Nombre"
 								value={form.nombre}
-								onChangeText={(nombre) => setForm((current) => ({ ...current, nombre }))}
+								onChangeText={(nombre) =>
+									setForm((current) => ({
+										...current,
+										nombre,
+									}))
+								}
 								placeholder="Ej. Tecnología"
 								editable={!isSaving}
 							/>
@@ -194,8 +185,13 @@ export function AdminCategoriesSection() {
 
 							<View style={styles.formActions}>
 								<ButtonRounded disabled={isSaving} onPress={handleSave}>
-									{isSaving ? "Guardando..." : editingId === null ? "Registrar categoría" : "Guardar cambios"}
+									{isSaving
+										? "Guardando..."
+										: editingId === null
+											? "Registrar categoría"
+											: "Guardar cambios"}
 								</ButtonRounded>
+
 								{editingId !== null && (
 									<ButtonOutline disabled={isSaving} onPress={resetForm}>
 										Cancelar edición
@@ -205,7 +201,10 @@ export function AdminCategoriesSection() {
 						</View>
 
 						{categories.length === 0 && (
-							<Message title="Sin categorías" message="Registra la primera categoría para clasificar publicaciones." />
+							<Message
+								title="Sin categorías"
+								message="Registra la primera categoría para clasificar publicaciones."
+							/>
 						)}
 
 						<View style={styles.list}>
@@ -213,34 +212,34 @@ export function AdminCategoriesSection() {
 								<View key={category.id} style={styles.card}>
 									<View style={styles.cardHeader}>
 										<Text style={styles.cardTitle}>{category.nombre}</Text>
-										<View
-											style={[
-												styles.badge,
-												{ backgroundColor: category.estaActivo ? colors.card.green.background : colors.background.subtle },
-											]}
-										>
-											<Text
-												style={[
-													styles.badgeText,
-													{ color: category.estaActivo ? colors.card.green.foreground : colors.text.secondary },
-												]}
-											>
-												{category.estaActivo ? "Activa" : "Oculta"}
-											</Text>
-										</View>
+										{category.estaActivo ? (
+											<BadgeBlack>Activa</BadgeBlack>
+										) : (
+											<BadgeOutline>Oculta</BadgeOutline>
+										)}
 									</View>
 
-									{category.descripcion && <Text style={styles.cardDetail}>{category.descripcion}</Text>}
+									{category.descripcion && (
+										<Text style={styles.cardDetail}>{category.descripcion}</Text>
+									)}
 
 									<View style={styles.cardActions}>
-										<ButtonOutline disabled={workingId !== null || isSaving} onPress={() => startEdit(category)}>
+										<ButtonOutline
+											disabled={workingId !== null || isSaving}
+											onPress={() => startEdit(category)}
+										>
 											Actualizar
 										</ButtonOutline>
+
 										<ButtonOutline
 											disabled={workingId !== null || isSaving}
 											onPress={() => handleToggleActive(category)}
 										>
-											{workingId === category.id ? "Procesando..." : category.estaActivo ? "Ocultar" : "Mostrar"}
+											{workingId === category.id
+												? "Procesando..."
+												: category.estaActivo
+													? "Ocultar"
+													: "Mostrar"}
 										</ButtonOutline>
 									</View>
 								</View>
