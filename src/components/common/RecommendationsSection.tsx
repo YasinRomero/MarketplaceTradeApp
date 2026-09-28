@@ -1,6 +1,6 @@
 import { CardProduct } from "@/components/common/CardProduct";
 import { HeaderSections } from "@/components/common/HeaderSections";
-import { colors, spacing, typography } from "@/theme";
+import { colors, responsive, spacing, typography } from "@/theme";
 import {
 	ImageSourcePropType,
 	Pressable,
@@ -82,7 +82,7 @@ export function RecommendationsSection({
 	style,
 }: RecommendationsSectionProps) {
 	const { width } = useWindowDimensions();
-	const columns = width < 700 ? 1 : width < 1100 ? 2 : 4;
+	const columns = responsive.isMobileDown(width) ? 1 : responsive.isTabletDown(width) ? 2 : 4;
 
 	return (
 		<View style={[styles.section, style]}>

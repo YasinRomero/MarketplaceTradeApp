@@ -1,14 +1,14 @@
 import { LandingParagraph } from "@/components/common/LandingParagraph";
 import { StepCard } from "@/components/common/StepCard";
-import { colors, primitives, spacing, typography } from "@/theme";
-import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { colors, primitives, responsive, spacing, typography } from "@/theme";
+import { LayoutChangeEvent, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 
-export function FunctionsSection() {
+export function FunctionsSection({ onLayout }: { onLayout?: (event: LayoutChangeEvent) => void }) {
 	const { width } = useWindowDimensions();
-	const isMobile = width < 768;
+	const isMobile = responsive.isTabletDown(width);
 
 	return (
-		<View style={styles.section}>
+		<View onLayout={onLayout} style={styles.section}>
 			<View style={styles.titleSection}>
 				<LandingParagraph
 					subtitle="PROCESO SIMPLE Y SEGURO"

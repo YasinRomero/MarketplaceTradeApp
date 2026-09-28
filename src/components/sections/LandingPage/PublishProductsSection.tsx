@@ -5,7 +5,7 @@ import { ButtonOutline } from "@/components/ui/Button";
 import { Api } from "@/lib/api";
 import { logger } from "@/lib/logger";
 import { ProductImageType, ProductType } from "@/schemas/product.schema";
-import { colors, spacing } from "@/theme";
+import { colors, responsive, spacing } from "@/theme";
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
@@ -16,7 +16,7 @@ const categoryNames: Record<string, string> = { 1: "Tecnología", 2: "Libros" };
 export function PublishProductsSection() {
 	const router = useRouter();
 	const { width } = useWindowDimensions();
-	const isMobile = width < 768;
+	const isMobile = responsive.isTabletDown(width);
 	const [products, setProducts] = useState<ProductType[]>([]);
 	const [images, setImages] = useState<ProductImageType[]>([]);
 	const [isLoading, setIsLoading] = useState(true);
@@ -25,7 +25,7 @@ export function PublishProductsSection() {
 	useEffect(() => {
 		let isActive = true;
 		const loadRecentProducts = async () => {
-			logger.info("Loading landing products");
+			logger.info("Cargando productos de la página principal");
 			try {
 				const [response, loadedImages] = await Promise.all([
 					Api<ProductType[]>("/productos"),
@@ -39,11 +39,11 @@ export function PublishProductsSection() {
 					setProducts(recentProducts);
 					setImages(loadedImages);
 				}
-				logger.info(`Landing products loaded: ${recentProducts.length}`);
+				logger.info(`Productos de la página principal cargados: ${recentProducts.length}`);
 			} catch (loadError) {
 				const message = loadError instanceof Error ? loadError.message : "Unknown error";
 				if (isActive) setError(message);
-				logger.error("Failed to load landing products", loadError);
+				logger.error("No se pudieron cargar los productos de la página principal", loadError);
 			} finally {
 				if (isActive) setIsLoading(false);
 			}
@@ -56,10 +56,12 @@ export function PublishProductsSection() {
 
 	const firstImageByProduct = useMemo(() => {
 		const directory: Record<string, ProductImageType> = {};
-		[...images].sort((first: ProductImageType, second: ProductImageType) => first.orden - second.orden).forEach((image: ProductImageType) => {
-			const key = String(image.productoId);
-			if (!directory[key]) directory[key] = image;
-		});
+		[...images]
+			.sort((first: ProductImageType, second: ProductImageType) => first.orden - second.orden)
+			.forEach((image: ProductImageType) => {
+				const key = String(image.productoId);
+				if (!directory[key]) directory[key] = image;
+			});
 		return directory;
 	}, [images]);
 
@@ -74,7 +76,11 @@ export function PublishProductsSection() {
 					{products.map((product) => (
 						<CardProduct
 							key={product.id}
-							image={firstImageByProduct[String(product.id)] ? { uri: firstImageByProduct[String(product.id)].url } : undefined}
+							image={
+								firstImageByProduct[String(product.id)]
+									? { uri: firstImageByProduct[String(product.id)].url }
+									: undefined
+							}
 							primaryBadge="Intercambio"
 							secondaryBadge={siteNames[String(product.sedeId)] ?? "Sede institucional"}
 							span={categoryNames[String(product.categoriaId)] ?? "General"}

@@ -92,66 +92,6 @@
       "actualizadoEn": null
     },
     {
-      "id": "3",
-      "usuarioId": 2,
-      "categoriaId": 2,
-      "sedeId": 2,
-      "titulo": "Libro de algoritmos",
-      "descripcion": "Libro usado, sin páginas faltantes.",
-      "estado": "DISPONIBLE",
-      "estaVisible": true,
-      "creadoEn": "2026-09-28T00:00:00Z",
-      "actualizadoEn": null
-    },
-    {
-      "usuarioId": 3,
-      "categoriaId": 1,
-      "sedeId": 1,
-      "titulo": "Minecraft",
-      "descripcion": "minecraft 123456",
-      "estado": "DISPONIBLE",
-      "estaVisible": true,
-      "creadoEn": "2026-09-28T16:21:21.954Z",
-      "actualizadoEn": null,
-      "id": "Q_-5lO71GcM"
-    },
-    {
-      "usuarioId": 3,
-      "categoriaId": 1,
-      "sedeId": 1,
-      "titulo": "Minecraft",
-      "descripcion": "minecraftsjdsadjasdisaisa",
-      "estado": "DISPONIBLE",
-      "estaVisible": true,
-      "creadoEn": "2026-09-28T16:23:19.198Z",
-      "actualizadoEn": null,
-      "id": "2zD2NGyLJ8U"
-    },
-    {
-      "usuarioId": 3,
-      "categoriaId": 1,
-      "sedeId": 1,
-      "titulo": "Minecraft",
-      "descripcion": "minecraftsjdsadjasdisaisa",
-      "estado": "DISPONIBLE",
-      "estaVisible": true,
-      "creadoEn": "2026-09-28T16:23:35.632Z",
-      "actualizadoEn": null,
-      "id": "XnydwX2tgjQ"
-    },
-    {
-      "usuarioId": 3,
-      "categoriaId": 2,
-      "sedeId": 1,
-      "titulo": "Libros de minecraft",
-      "descripcion": "Son unos libros de minecraft que los tengo hace años",
-      "estado": "DISPONIBLE",
-      "estaVisible": true,
-      "creadoEn": "2026-09-28T16:49:22.988Z",
-      "actualizadoEn": null,
-      "id": "tZtjgx8ygSE"
-    },
-    {
       "usuarioId": 3,
       "categoriaId": 2,
       "sedeId": 1,
@@ -186,6 +126,18 @@
       "creadoEn": "2026-09-28T20:06:14.691Z",
       "actualizadoEn": null,
       "id": "4v54cb6xpXA"
+    },
+    {
+      "usuarioId": 1,
+      "categoriaId": 1,
+      "sedeId": 1,
+      "titulo": "asdasdasd",
+      "descripcion": "asdasdsadasdasdasd",
+      "estado": "DISPONIBLE",
+      "estaVisible": false,
+      "creadoEn": "2026-09-28T22:18:59.635Z",
+      "actualizadoEn": "2026-09-28T22:19:22.088Z",
+      "id": "Fk78PhtLHcI"
     }
   ],
   "productosAtributos": [
@@ -285,9 +237,9 @@
       "usuarioSolicitanteId": 1,
       "productoSolicitadoId": "wjOHXcxCizk",
       "productoOfrecidoId": "4v54cb6xpXA",
-      "estado": "PENDIENTE",
+      "estado": "RECHAZADA",
       "creadoEn": "2026-09-28T20:06:30.665Z",
-      "actualizadoEn": null,
+      "actualizadoEn": "2026-09-28T20:32:11.918Z",
       "id": "yWsy_SqobxU"
     }
   ],

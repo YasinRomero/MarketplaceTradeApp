@@ -82,7 +82,7 @@ export function AdminLocationsSection({ onUpdated }: AdminLocationsSectionProps)
 					body: JSON.stringify({ ...validation.data, estaActivo: true, creadoEn: new Date().toISOString() }),
 				});
 
-				logger.info(`Campus created: ${validation.data.nombre}`);
+				logger.info(`Sede creada: ${validation.data.nombre}`);
 				setSuccess(`La sede "${validation.data.nombre}" se registró correctamente.`);
 			} else {
 				// F-21: actualizar sede.
@@ -92,7 +92,7 @@ export function AdminLocationsSection({ onUpdated }: AdminLocationsSectionProps)
 					body: JSON.stringify({ nombre: validation.data.nombre, direccion: validation.data.direccion }),
 				});
 
-				logger.info(`Campus updated: ${editingId}`);
+				logger.info(`Sede actualizada: ${editingId}`);
 				setSuccess(`La sede "${validation.data.nombre}" se actualizó correctamente.`);
 			}
 
@@ -103,7 +103,7 @@ export function AdminLocationsSection({ onUpdated }: AdminLocationsSectionProps)
 		} catch (saveError) {
 			const message = saveError instanceof Error ? saveError.message : "No se pudo guardar la sede.";
 			setFormError(message);
-			logger.error("Failed to save campus", saveError);
+			logger.error("No se pudo guardar la sede", saveError);
 		} finally {
 			setIsSaving(false);
 		}
@@ -123,7 +123,7 @@ export function AdminLocationsSection({ onUpdated }: AdminLocationsSectionProps)
 				body: JSON.stringify({ estaActivo: !campus.estaActivo }),
 			});
 
-			logger.info(`Campus visibility updated: ${campus.id} -> ${!campus.estaActivo}`);
+			logger.info(`Visibilidad de la sede actualizada: ${campus.id} -> ${!campus.estaActivo}`);
 			setSuccess(`La sede "${campus.nombre}" quedó ${campus.estaActivo ? "oculta" : "visible"}.`);
 
 			await loadCatalogs();
@@ -131,7 +131,7 @@ export function AdminLocationsSection({ onUpdated }: AdminLocationsSectionProps)
 		} catch (toggleError) {
 			const message = toggleError instanceof Error ? toggleError.message : "No se pudo actualizar la sede.";
 			setFormError(message);
-			logger.error("Failed to toggle campus", toggleError);
+			logger.error("No se pudo cambiar la visibilidad de la sede", toggleError);
 		} finally {
 			setWorkingId(null);
 		}

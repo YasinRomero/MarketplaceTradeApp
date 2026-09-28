@@ -29,7 +29,7 @@ export function MediaViewerCard({
 	images,
 	videos = [],
 	initialIndex = 0,
-	zoomLabel = "Haz clic para ampliar",
+	zoomLabel = "",
 	onImageChange,
 	onZoomPress,
 	style,
@@ -94,7 +94,7 @@ export function MediaViewerCard({
 						<Text style={styles.emptyText}>No hay imágenes disponibles</Text>
 					)}
 
-					{selectedImage && (
+					{selectedImage && Boolean(zoomLabel) && (
 						<View style={styles.zoomPrompt}>
 							<ZoomIn size={12} color={colors.text.secondary} />
 

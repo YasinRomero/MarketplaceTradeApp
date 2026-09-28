@@ -52,18 +52,18 @@ export function RegisterSection() {
 
 	useEffect(() => {
 		const loadCampuses = async () => {
-			logger.info("Loading active campuses for registration");
+			logger.info("Cargando sedes activas para el registro");
 			setIsLoadingCampuses(true);
 			setCampusError(null);
 
 			try {
 				const campuses = await Api<Sede[]>("/sedes");
 				setCampuses(campuses);
-				logger.info(`Active campuses loaded: ${campuses.length}`);
+				logger.info(`Sedes activas cargadas: ${campuses.length}`);
 			} catch (loadError) {
 				const message = loadError instanceof Error ? loadError.message : "No se pudieron cargar las sedes.";
 				setCampusError(message);
-				logger.error("Failed to load registration campuses", loadError);
+				logger.error("No se pudieron cargar las sedes para el registro", loadError);
 			} finally {
 				setIsLoadingCampuses(false);
 			}
@@ -103,14 +103,16 @@ export function RegisterSection() {
 		setFieldErrors({});
 		setIsSubmitting(true);
 
-		logger.info(`Registration attempt: ${validation.data.correo}`);
+		logger.info(`Intento de registro: ${validation.data.correo}`);
 
 		try {
-			const existingUsers = await Api<UserType[]>(`/usuarios?correo=${encodeURIComponent(validation.data.correo)}`);
+			const existingUsers = await Api<UserType[]>(
+				`/usuarios?correo=${encodeURIComponent(validation.data.correo)}`,
+			);
 
 			if (existingUsers.length > 0) {
 				setError("Ya existe una cuenta con este correo institucional.");
-				logger.warn(`Registration rejected because email is taken: ${validation.data.correo}`);
+				logger.warn(`Registro rechazado porque el correo ya está registrado: ${validation.data.correo}`);
 				return;
 			}
 
@@ -134,12 +136,12 @@ export function RegisterSection() {
 			const sessionUser = UserSessionSchema.parse(createdUser);
 			setSession(sessionUser, createDemoToken(sessionUser));
 
-			logger.info(`User registered: ${createdUser.correo}`);
+			logger.info(`Usuario registrado: ${createdUser.correo}`);
 			router.replace("/marketplace");
 		} catch (registrationError) {
 			const message = registrationError instanceof Error ? registrationError.message : "No se pudo registrar.";
 			setError(message);
-			logger.error("Registration failed", registrationError);
+			logger.error("Falló el registro", registrationError);
 		} finally {
 			setIsSubmitting(false);
 		}
@@ -255,8 +257,8 @@ export function RegisterSection() {
 							<VerifiedUser size={16} color={colors.action.primary} />
 						</View>
 					}
-					title="Simulación académica"
-					message="El registro usa JSON Server como Api simulada para el desarrollo del proyecto."
+					title="ENTORNO SEGURO"
+					message="Acceso restringido a estudiantes, docentes y personal con correo institucional activo."
 					style={styles.securityMessage}
 				/>
 			</View>
@@ -344,7 +346,6 @@ const styles = StyleSheet.create({
 	},
 	securityMessage: {
 		width: "100%",
-		minHeight: 100,
 		padding: spacing.md,
 	},
 	messageIcon: {

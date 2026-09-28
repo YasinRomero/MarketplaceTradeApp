@@ -1,7 +1,7 @@
 import { Close, KeyboardArrowDown } from "@/components/icons";
 import { Button } from "@/components/ui/Button";
 import { InputSelect } from "@/components/ui/InputSelect";
-import { colors, radius, spacing, typography } from "@/theme";
+import { colors, radius, responsive, spacing, typography } from "@/theme";
 import { ReactNode } from "react";
 import { Pressable, StyleProp, StyleSheet, Text, useWindowDimensions, View, ViewStyle } from "react-native";
 
@@ -37,8 +37,8 @@ export function MarketplaceFilters({
 	style,
 }: MarketplaceFiltersProps) {
 	const { width } = useWindowDimensions();
-	const isMobile = width < 768;
-	const mobileWidth = Math.max(width - spacing.lg * 2, 280);
+	const isMobile = responsive.isTabletDown(width);
+	const mobileWidth = Math.max(width - spacing.lg * 2, 0);
 	const arrowIcon = <KeyboardArrowDown size={24} color={colors.text.secondary} />;
 
 	return (

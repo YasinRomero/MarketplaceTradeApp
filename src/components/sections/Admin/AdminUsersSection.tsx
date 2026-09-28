@@ -49,7 +49,7 @@ export function AdminUsersSection() {
 			setError(null);
 
 			try {
-				logger.info("Loading registered users for admin");
+				logger.info("Cargando usuarios registrados para administración");
 				const [loadedUsers, loadedCampuses] = await Promise.all([
 					Api<UserType[]>("/usuarios"),
 					Api<AdminCampus[]>("/sedes"),
@@ -57,11 +57,11 @@ export function AdminUsersSection() {
 				if (!isActive) return;
 				setUsers(loadedUsers);
 				setCampuses(loadedCampuses);
-				logger.info(`Registered users loaded: ${loadedUsers.length}`);
+				logger.info(`Usuarios registrados cargados: ${loadedUsers.length}`);
 			} catch (loadError) {
 				const message = loadError instanceof Error ? loadError.message : "No se pudieron cargar los usuarios.";
 				if (isActive) setError(message);
-				logger.error("Failed to load admin users", loadError);
+				logger.error("No se pudieron cargar los usuarios de administración", loadError);
 			} finally {
 				if (isActive) setIsLoading(false);
 			}
@@ -107,12 +107,12 @@ export function AdminUsersSection() {
 			});
 
 			setUsers((current) => current.map((item) => (item.id === updatedUser.id ? updatedUser : item)));
-			logger.info(`User status updated: ${updatedUser.id} -> ${updatedUser.estaActivo}`);
+			logger.info(`Estado del usuario actualizado: ${updatedUser.id} -> ${updatedUser.estaActivo}`);
 			setSuccess(`El usuario ${updatedUser.correo} quedó ${updatedUser.estaActivo ? "activo" : "inactivo"}.`);
 		} catch (statusError) {
 			const message = statusError instanceof Error ? statusError.message : "No se pudo actualizar el estado.";
 			setError(message);
-			logger.error("Failed to update user status", statusError);
+			logger.error("No se pudo actualizar el estado del usuario", statusError);
 		} finally {
 			setWorkingId(null);
 		}

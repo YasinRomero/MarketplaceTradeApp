@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/Button";
 import { InputIcon } from "@/components/ui/Input";
 import { InputSelect } from "@/components/ui/InputSelect";
 import { useFilters } from "@/hooks/useFilters";
-import { boxShadows, colors, radius, responsive, spacing, typography } from "@/theme";
+import { DEFAULT_CATEGORY } from "@/lib/constants";
+import { colors, radius, responsive, spacing, typography } from "@/theme";
 import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 
 interface MarketplaceSectionProps {
@@ -28,7 +29,13 @@ export function MarketplaceSection({ onSearchClick }: MarketplaceSectionProps) {
 	return (
 		<View style={[styles.section, isTabletDown && styles.mobileSection]}>
 			<View style={styles.content}>
-				<Breadcrumb items={[{ label: "Inicio" }, { label: "Marketplace" }, { label: "Productos" }]} />
+				<Breadcrumb
+					items={[
+						{ label: "Inicio" },
+						{ label: "Marketplace" },
+						{ label: selectedCategoryName === DEFAULT_CATEGORY ? "Productos" : selectedCategoryName },
+					]}
+				/>
 
 				<ScrollView
 					horizontal={isTabletDown}
@@ -121,11 +128,7 @@ const styles = StyleSheet.create({
 		gap: spacing.sm,
 		padding: spacing.sm,
 		backgroundColor: colors.background.surface,
-		borderWidth: 1,
-		borderColor: colors.border.default,
 		borderRadius: radius.xl,
-		boxShadow: boxShadows.default,
-		elevation: 1,
 	},
 	mobileSearchContainer: {
 		height: "auto",

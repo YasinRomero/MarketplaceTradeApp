@@ -54,14 +54,14 @@ export function useMarketplace() {
 
 			setProducts(filteredProducts);
 
-			logger.info(`Marketplace products loaded: ${filteredProducts.length}`);
+			logger.info(`Productos del marketplace cargados: ${filteredProducts.length}`);
 		} catch (error) {
 			const message = error instanceof Error ? error.message : "No se pudieron cargar los productos.";
 
 			setProducts([]);
 			setError(message);
 
-			logger.error("Failed to load marketplace products", error);
+			logger.error("No se pudieron cargar los productos del marketplace", error);
 		} finally {
 			setIsLoading(false);
 		}

@@ -2,7 +2,7 @@ import { HeaderSections } from "@/components/common/HeaderSections";
 import { Message } from "@/components/common/Message";
 import { ShieldLock, Verified } from "@/components/icons";
 import { MediaType } from "@/components/common/media.types";
-import { boxShadows, colors, radius, spacing, typography } from "@/theme";
+import { boxShadows, colors, radius, responsive, spacing, typography } from "@/theme";
 import { Image } from "expo-image";
 import { createElement } from "react";
 import {
@@ -36,7 +36,7 @@ const defaultEvidences: EvidenceItem[] = [
 
 export function EvidencesCard({ evidences = defaultEvidences, style }: EvidencesCardProps) {
 	const { width } = useWindowDimensions();
-	const isMobile = width < 700;
+	const isMobile = responsive.isTabletDown(width);
 
 	return (
 		<View style={[styles.card, style]}>

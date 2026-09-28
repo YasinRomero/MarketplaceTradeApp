@@ -28,7 +28,7 @@ export function Header() {
 		.join("");
 
 	const handleSignOut = () => {
-		if (currentUser) logger.info(`User logged out: ${currentUser.correo}`);
+		if (currentUser) logger.info(`Usuario cerró sesión: ${currentUser.correo}`);
 		setIsProfileMenuOpen(false);
 		clearSession();
 		router.replace("/auth/login");
@@ -52,8 +52,9 @@ export function Header() {
 
 					<View style={[styles.navigation, isMobile && styles.mobileNavigation]}>
 						<ButtonGhost onPress={() => router.push("/marketplace")}>Marketplace</ButtonGhost>
-						<ButtonGhost>Cómo funciona</ButtonGhost>
-						<ButtonGhost>Ayuda</ButtonGhost>
+						<ButtonGhost onPress={() => router.push({ pathname: "/", params: { section: "functions" } })}>
+							Cómo funciona
+						</ButtonGhost>
 					</View>
 				</View>
 
@@ -365,7 +366,12 @@ const styles = StyleSheet.create({
 		paddingBottom: spacing.lg,
 	},
 	mobileNavigation: {
-		display: "none",
+		display: "flex",
+		width: "100%",
+		justifyContent: "center",
+		paddingTop: spacing.sm,
+		borderTopWidth: 1,
+		borderTopColor: colors.border.default,
 	},
 	mobileProfile: {
 		flex: 1,
@@ -394,6 +400,7 @@ const styles = StyleSheet.create({
 	mobileLeft: {
 		width: "100%",
 		flex: 0,
+		flexWrap: "wrap",
 		justifyContent: "space-between",
 	},
 });

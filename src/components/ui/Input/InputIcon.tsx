@@ -34,6 +34,7 @@ const styles = StyleSheet.create({
 
 	input: {
 		flex: 1,
+		borderWidth: 0,
 		paddingVertical: 0,
 		paddingHorizontal: 0,
 		fontFamily: typography.family,

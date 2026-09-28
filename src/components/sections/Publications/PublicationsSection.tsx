@@ -39,7 +39,7 @@ export function PublicationsSection({ style }: PublicationsSectionProps) {
 		if (!currentUser) return;
 		let isActive = true;
 		const loadOwnedProducts = async () => {
-			logger.info(`Loading publications for user: ${currentUser.id}`);
+			logger.info(`Cargando publicaciones del usuario: ${currentUser.id}`);
 			setIsLoading(true);
 			setError(null);
 			try {
@@ -53,11 +53,11 @@ export function PublicationsSection({ style }: PublicationsSectionProps) {
 					setCategories(loadedCategories);
 					setImages(loadedImages);
 				}
-				logger.info(`User publications loaded: ${loadedProducts.length}`);
+				logger.info(`Publicaciones del usuario cargadas: ${loadedProducts.length}`);
 			} catch (loadError) {
 				const message = loadError instanceof Error ? loadError.message : "Unknown error";
 				if (isActive) setError(message);
-				logger.error("Failed to load user publications", loadError);
+				logger.error("No se pudieron cargar las publicaciones del usuario", loadError);
 			} finally {
 				if (isActive) setIsLoading(false);
 			}
@@ -105,11 +105,11 @@ export function PublicationsSection({ style }: PublicationsSectionProps) {
 				current.map((item) => (String(item.id) === String(updatedProduct.id) ? updatedProduct : item)),
 			);
 			setSuccess(`La publicación "${updatedProduct.titulo}" ahora está oculta.`);
-			logger.info(`Product publication hidden: ${updatedProduct.id}`);
+			logger.info(`Publicación de producto ocultada: ${updatedProduct.id}`);
 		} catch (hideError) {
 			const message = hideError instanceof Error ? hideError.message : "No se pudo ocultar la publicación.";
 			setError(message);
-			logger.error("Failed to hide product publication", hideError);
+			logger.error("No se pudo ocultar la publicación del producto", hideError);
 		} finally {
 			setHidingProductId(null);
 		}
@@ -118,27 +118,80 @@ export function PublicationsSection({ style }: PublicationsSectionProps) {
 	return (
 		<View style={[styles.section, isTabletDown && styles.mobileSection, style]}>
 			<View style={styles.container}>
-				<HeaderSections size="2xl" title="Mis publicaciones" description="Consulta publicaciones visibles y ocultas pertenecientes a tu cuenta." />
-				{!currentUser && <Message title="Inicia sesión para continuar" message="Solo puedes administrar tus propias publicaciones." />}
-				{currentUser && isLoading && <Message title="Cargando publicaciones" message="Estamos consultando tus productos." />}
+				<HeaderSections
+					size="2xl"
+					title="Mis publicaciones"
+					description="Consulta publicaciones visibles y ocultas pertenecientes a tu cuenta."
+				/>
+				{!currentUser && (
+					<Message
+						title="Inicia sesión para continuar"
+						message="Solo puedes administrar tus propias publicaciones."
+					/>
+				)}
+				{currentUser && isLoading && (
+					<Message title="Cargando publicaciones" message="Estamos consultando tus productos." />
+				)}
 				{currentUser && error && <Message title="No se pudo completar la acción" message={error} />}
 				{success && <Message title="Publicación actualizada" message={success} />}
-				{currentUser && !isLoading && !error && products.length === 0 && <Message title="Aún no tienes publicaciones" message="Tus productos aparecerán aquí." />}
+				{currentUser && !isLoading && !error && products.length === 0 && (
+					<Message title="Aún no tienes publicaciones" message="Tus productos aparecerán aquí." />
+				)}
 				{currentUser && !isLoading && products.length > 0 && (
 					<View style={styles.grid}>
 						{products.map((product) => {
 							const image = firstImageByProduct[String(product.id)];
 							return (
 								<View key={product.id} style={styles.card}>
-									{image ? <Image source={{ uri: image.url }} contentFit="cover" style={styles.image} /> : <View style={styles.imagePlaceholder}><Text style={styles.description}>Sin imagen</Text></View>}
-									<View style={styles.badges}><BadgeBlack>{product.estado}</BadgeBlack><BadgeWhite>{product.estaVisible ? "Visible" : "Oculto"}</BadgeWhite></View>
-									<Text style={styles.category}>{categoryNames[String(product.categoriaId)] ?? "General"}</Text>
+									{image ? (
+										<Image source={{ uri: image.url }} contentFit="cover" style={styles.image} />
+									) : (
+										<View style={styles.imagePlaceholder}>
+											<Text style={styles.description}>Sin imagen</Text>
+										</View>
+									)}
+									<View style={styles.badges}>
+										<BadgeBlack>{product.estado}</BadgeBlack>
+										<BadgeWhite>{product.estaVisible ? "Visible" : "Oculto"}</BadgeWhite>
+									</View>
+									<Text style={styles.category}>
+										{categoryNames[String(product.categoriaId)] ?? "General"}
+									</Text>
 									<Text style={styles.title}>{product.titulo}</Text>
 									<Text style={styles.description}>{product.descripcion}</Text>
 									<View style={styles.actions}>
-										<ButtonOutline onPress={() => router.push({ pathname: "/product/[id]", params: { id: String(product.id) } })}>Ver</ButtonOutline>
-										{product.estaVisible && <ButtonRounded onPress={() => router.push({ pathname: "/publish", params: { productId: String(product.id) } })}>Editar</ButtonRounded>}
-										{product.estaVisible && <ButtonOutline disabled={hidingProductId !== null} onPress={() => handleHide(product)}>{String(hidingProductId) === String(product.id) ? "Ocultando..." : "Ocultar"}</ButtonOutline>}
+										<ButtonOutline
+											onPress={() =>
+												router.push({
+													pathname: "/product/[id]",
+													params: { id: String(product.id) },
+												})
+											}
+										>
+											Ver
+										</ButtonOutline>
+										{product.estaVisible && (
+											<ButtonRounded
+												onPress={() =>
+													router.push({
+														pathname: "/publish",
+														params: { productId: String(product.id) },
+													})
+												}
+											>
+												Editar
+											</ButtonRounded>
+										)}
+										{product.estaVisible && (
+											<ButtonOutline
+												disabled={hidingProductId !== null}
+												onPress={() => handleHide(product)}
+											>
+												{String(hidingProductId) === String(product.id)
+													? "Ocultando..."
+													: "Ocultar"}
+											</ButtonOutline>
+										)}
 									</View>
 								</View>
 							);
@@ -155,12 +208,39 @@ const styles = StyleSheet.create({
 	mobileSection: { padding: spacing.lg },
 	container: { width: "100%", maxWidth: 1232, alignSelf: "center", gap: spacing.lg },
 	grid: { width: "100%", flexDirection: "row", flexWrap: "wrap", gap: spacing.xl },
-	card: { flexGrow: 1, flexBasis: 320, maxWidth: 380, padding: spacing.xl, gap: spacing.md, backgroundColor: colors.background.surface, borderWidth: 1, borderColor: colors.border.default, borderRadius: radius.xl },
+	card: {
+		flexGrow: 1,
+		flexBasis: 320,
+		maxWidth: 380,
+		padding: spacing.xl,
+		gap: spacing.md,
+		backgroundColor: colors.background.surface,
+		borderWidth: 1,
+		borderColor: colors.border.default,
+		borderRadius: radius.xl,
+	},
 	image: { width: "100%", height: 180, borderRadius: radius.lg },
-	imagePlaceholder: { width: "100%", height: 180, alignItems: "center", justifyContent: "center", backgroundColor: colors.background.subtle, borderRadius: radius.lg },
+	imagePlaceholder: {
+		width: "100%",
+		height: 180,
+		alignItems: "center",
+		justifyContent: "center",
+		backgroundColor: colors.background.subtle,
+		borderRadius: radius.lg,
+	},
 	badges: { flexDirection: "row", justifyContent: "space-between", gap: spacing.sm },
 	category: { fontFamily: typography.family, fontSize: typography.size.xs, color: colors.text.secondary },
-	title: { fontFamily: typography.family, fontSize: typography.size.md, fontWeight: typography.weight.bold, color: colors.text.primary },
-	description: { fontFamily: typography.family, fontSize: typography.size.sm, lineHeight: typography.lineHeight.lg, color: colors.text.secondary },
+	title: {
+		fontFamily: typography.family,
+		fontSize: typography.size.md,
+		fontWeight: typography.weight.bold,
+		color: colors.text.primary,
+	},
+	description: {
+		fontFamily: typography.family,
+		fontSize: typography.size.sm,
+		lineHeight: typography.lineHeight.lg,
+		color: colors.text.secondary,
+	},
 	actions: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
 });

@@ -36,7 +36,7 @@ export const useAuthStore = create<AuthStore>((set) => ({
 				}),
 			);
 		} catch (error) {
-			logger.error("Failed to persist session", error);
+			logger.error("No se pudo guardar la sesión", error);
 		}
 
 		set({ currentUser, token, isAuthenticated: true, isHydrated: true });
@@ -46,7 +46,7 @@ export const useAuthStore = create<AuthStore>((set) => ({
 		try {
 			getSessionStorage()?.removeItem(SESSION_STORAGE_KEY);
 		} catch {
-			logger.error("Failed to clear session");
+			logger.error("No se pudo borrar la sesión");
 		}
 
 		set({ currentUser: null, token: null, isAuthenticated: false, isHydrated: true });
@@ -68,12 +68,12 @@ export const useAuthStore = create<AuthStore>((set) => ({
 						isAuthenticated: true,
 						isHydrated: true,
 					});
-					logger.info("Session restored");
+					logger.info("Sesión restaurada");
 					return;
 				}
 			}
 		} catch (error) {
-			logger.error("Failed to restore session", error);
+			logger.error("No se pudo restaurar la sesión", error);
 		}
 
 		set({ isHydrated: true });

@@ -56,9 +56,9 @@ export function Footer() {
 				const response = await Api<Category[]>("/categorias");
 				const activeCategories = response.filter((category) => category.estaActivo);
 				setCategories(activeCategories);
-				logger.info(`Footer categories loaded: ${activeCategories.length}`);
+				logger.info(`Categorías del pie de página cargadas: ${activeCategories.length}`);
 			} catch (error) {
-				logger.error("Failed to load footer categories", error);
+				logger.error("No se pudieron cargar las categorías del pie de página", error);
 			}
 		};
 

@@ -105,8 +105,6 @@ const styles = StyleSheet.create({
 		gap: spacing.md,
 		padding: spacing.sm,
 		backgroundColor: colors.background.surface,
-		borderWidth: 1,
-		borderColor: colors.border.default,
 		borderRadius: radius.xl,
 	},
 	select: {

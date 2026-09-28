@@ -1,17 +1,14 @@
 import { HeaderSections } from "@/components/common/HeaderSections";
 import { Message } from "@/components/common/Message";
 import { SelectLabel } from "@/components/common/SelectLabel";
-import { ButtonOutline, ButtonRounded } from "@/components/ui/Button";
 import { BadgeBlack } from "@/components/ui/Badge/BadgeBlack";
+import { ButtonOutline, ButtonRounded } from "@/components/ui/Button";
 import { Api } from "@/lib/api";
 import { EXCHANGE_REQUEST_STATUSES, PRODUCT_STATUSES } from "@/lib/constants";
 import { logger } from "@/lib/logger";
-import {
-	ExchangeProposalFormSchema,
-	ExchangeRequestType,
-} from "@/schemas/exchange.schema";
-import { ApiId, ProductImageType, ProductSchema, ProductType } from "@/schemas/product.schema";
 import { UserSessionType } from "@/schemas/auth.schema";
+import { ExchangeProposalFormSchema, ExchangeRequestType } from "@/schemas/exchange.schema";
+import { ApiId, ProductImageType, ProductSchema, ProductType } from "@/schemas/product.schema";
 import { useAuthStore } from "@/stores/auth.store";
 import { colors, radius, responsive, spacing, typography } from "@/theme";
 import { Image } from "expo-image";
@@ -38,7 +35,6 @@ export function ExchangeProposalSection({ productId, style }: ExchangeProposalSe
 	const isTabletDown = responsive.isTabletDown(width);
 
 	const currentUser = useAuthStore((state) => state.currentUser);
-
 	const [targetProduct, setTargetProduct] = useState<ProductType | null>(null);
 	const [targetOwner, setTargetOwner] = useState<UserSessionType | null>(null);
 	const [targetImage, setTargetImage] = useState<ProductImageType | null>(null);
@@ -56,19 +52,16 @@ export function ExchangeProposalSection({ productId, style }: ExchangeProposalSe
 
 		let isActive = true;
 		const loadProposalContext = async () => {
-			logger.info(`Loading exchange proposal context for product: ${productId}`);
+			logger.info(`Cargando contexto de propuesta de intercambio para el producto: ${productId}`);
 			setIsLoading(true);
 			setError(null);
 
 			try {
 				const encodedProductId = encodeURIComponent(productId);
 
-				// Producto a solicitar + publicaciones propias ofrecibles + solicitudes propias (evita duplicados).
 				const [loadedTarget, ownedProducts, ownedImages, sentRequests] = await Promise.all([
 					Api<ProductType>(`/productos/${encodedProductId}`),
-					Api<ProductType[]>(
-						`/productos?usuarioId=${encodeURIComponent(String(currentUser.id))}`,
-					),
+					Api<ProductType[]>(`/productos?usuarioId=${encodeURIComponent(String(currentUser.id))}`),
 					Api<ProductImageType[]>("/productosImagenes"),
 					Api<ExchangeRequestType[]>(
 						`/solicitudesIntercambio?usuarioSolicitanteId=${encodeURIComponent(String(currentUser.id))}`,
@@ -88,10 +81,9 @@ export function ExchangeProposalSection({ productId, style }: ExchangeProposalSe
 				}
 
 				logger.info(
-					`Exchange proposal context loaded: target=${target.id}, offerableProducts=${offerableProducts.length}, sentRequests=${sentRequests.length}`,
+					`Contexto de propuesta de intercambio cargado: objetivo=${target.id}, productos ofrecibles=${offerableProducts.length}, solicitudes enviadas=${sentRequests.length}`,
 				);
 
-				// Datos de apoyo con fallback tolerante: dueño e imagen del producto solicitado.
 				const [owner, targetImages] = await Promise.all([
 					Api<UserSessionType>(`/usuarios/${encodeURIComponent(String(target.usuarioId))}`).catch(() => null),
 					Api<ProductImageType[]>(`/productosImagenes?productoId=${encodedProductId}`).catch(
@@ -108,7 +100,10 @@ export function ExchangeProposalSection({ productId, style }: ExchangeProposalSe
 			} catch (loadError) {
 				const message = loadError instanceof Error ? loadError.message : "No se pudo cargar la propuesta.";
 				if (isActive) setError(message);
-				logger.error(`Failed to load exchange proposal context for product ${productId}`, loadError);
+				logger.error(
+					`No se pudo cargar el contexto de propuesta de intercambio para el producto ${productId}`,
+					loadError,
+				);
 			} finally {
 				if (isActive) setIsLoading(false);
 			}
@@ -131,7 +126,6 @@ export function ExchangeProposalSection({ productId, style }: ExchangeProposalSe
 		return directory;
 	}, [myProductImages]);
 
-	// Una opción por publicación ofrecible; el id en la etiqueta evita ambigüedad entre títulos iguales.
 	const offeredOptions = useMemo(
 		() => myProducts.map((product) => `${product.titulo} (#${product.id})`),
 		[myProducts],
@@ -148,14 +142,13 @@ export function ExchangeProposalSection({ productId, style }: ExchangeProposalSe
 	}, [selectedOfferedProduct]);
 
 	const handleSelectOfferedProduct = (option: string) => {
-		// La etiqueta tiene el formato "Título (#id)": se captura el id sin el paréntesis de cierre.
 		const match = option.match(/\(#([^)]+)\)\s*$/);
 		if (!match) return;
 		const selectedId = match[1].trim();
 		setOfferedProductId(selectedId);
 		setError(null);
 		setSuccess(null);
-		logger.info(`Offered product selected for exchange proposal: producto=${selectedId}`);
+		logger.info(`Producto ofrecido seleccionado para la propuesta de intercambio: producto=${selectedId}`);
 	};
 
 	const handleSubmitProposal = async () => {
@@ -172,7 +165,7 @@ export function ExchangeProposalSection({ productId, style }: ExchangeProposalSe
 
 		if (!validation.success) {
 			setError("Selecciona uno de tus productos para ofrecer en el intercambio.");
-			logger.warn("Exchange proposal rejected because no offered product was selected");
+			logger.warn("Propuesta de intercambio rechazada porque no se seleccionó un producto ofrecido");
 			return;
 		}
 
@@ -180,14 +173,16 @@ export function ExchangeProposalSection({ productId, style }: ExchangeProposalSe
 
 		try {
 			// F-10 paso 2: reconfirmar en vivo que el producto solicitado sigue disponible.
-			logger.info(`Rechecking target product availability before proposing: ${targetProduct.id}`);
+			logger.info(`Verificando nuevamente la disponibilidad del producto objetivo: ${targetProduct.id}`);
 			const freshTarget = ProductSchema.parse(
 				await Api<ProductType>(`/productos/${encodeURIComponent(String(targetProduct.id))}`),
 			);
 
 			if (!freshTarget.estaVisible || freshTarget.estado !== PRODUCT_STATUSES.DISPONIBLE) {
 				setError("Este producto ya no está disponible para nuevas solicitudes.");
-				logger.warn(`Exchange proposal rejected because target product is not available: ${freshTarget.id}`);
+				logger.warn(
+					`Propuesta de intercambio rechazada porque el producto objetivo no está disponible: ${freshTarget.id}`,
+				);
 				return;
 			}
 
@@ -201,7 +196,7 @@ export function ExchangeProposalSection({ productId, style }: ExchangeProposalSe
 			if (duplicatedRequest) {
 				setError(`Ya tienes una solicitud ${duplicatedRequest.estado.toLowerCase()} por este producto.`);
 				logger.warn(
-					`Exchange proposal rejected because an active request already exists: solicitud=${duplicatedRequest.id}`,
+					`Propuesta de intercambio rechazada porque ya existe una solicitud activa: solicitud=${duplicatedRequest.id}`,
 				);
 				return;
 			}
@@ -209,7 +204,7 @@ export function ExchangeProposalSection({ productId, style }: ExchangeProposalSe
 			// F-10 paso 4: registrar la solicitud PENDIENTE; el propietario la verá en Mis solicitudes.
 			const now = new Date().toISOString();
 			logger.info(
-				`Creating exchange request: solicitante=${currentUser.id}, solicitado=${freshTarget.id}, ofrecido=${validation.data.productoOfrecidoId}`,
+				`Creando solicitud de intercambio: solicitante=${currentUser.id}, producto solicitado=${freshTarget.id}, producto ofrecido=${validation.data.productoOfrecidoId}`,
 			);
 
 			await Api("/solicitudesIntercambio", {
@@ -226,13 +221,13 @@ export function ExchangeProposalSection({ productId, style }: ExchangeProposalSe
 			});
 
 			setSuccess("Tu solicitud de intercambio fue enviada. Puedes seguir su estado en Mis solicitudes.");
-			logger.info(`Exchange request created for target product: ${freshTarget.id}`);
+			logger.info(`Solicitud de intercambio creada para el producto objetivo: ${freshTarget.id}`);
 
 			setTimeout(() => router.replace("/requests"), 900);
 		} catch (submitError) {
 			const message = submitError instanceof Error ? submitError.message : "No se pudo enviar la solicitud.";
 			setError(message);
-			logger.error("Failed to create exchange request", submitError);
+			logger.error("No se pudo crear la solicitud de intercambio", submitError);
 		} finally {
 			setIsSubmitting(false);
 		}
@@ -320,10 +315,13 @@ export function ExchangeProposalSection({ productId, style }: ExchangeProposalSe
 						<View style={styles.card}>
 							<View style={styles.previewBadges}>
 								<BadgeBlack>Intercambio</BadgeBlack>
-								<BadgeBlack>{targetProduct.estado}</BadgeBlack>
 							</View>
 							{targetImage ? (
-								<Image source={{ uri: targetImage.url }} contentFit="cover" style={styles.previewImage} />
+								<Image
+									source={{ uri: targetImage.url }}
+									contentFit="contain"
+									style={styles.previewImage}
+								/>
 							) : (
 								<View style={[styles.previewImage, styles.previewImagePlaceholder]}>
 									<Text style={styles.detail}>Sin imagen</Text>
@@ -338,7 +336,7 @@ export function ExchangeProposalSection({ productId, style }: ExchangeProposalSe
 									{firstImageByProduct[String(selectedOfferedProduct.id)] && (
 										<Image
 											source={{ uri: firstImageByProduct[String(selectedOfferedProduct.id)].url }}
-											contentFit="cover"
+											contentFit="contain"
 											style={styles.offeredPreviewImage}
 										/>
 									)}

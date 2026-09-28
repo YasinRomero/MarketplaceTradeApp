@@ -2,7 +2,7 @@ import { Footer } from "@/components/common/Footer";
 import { Header } from "@/components/common/Header";
 import { ExchangeProposalSection } from "@/components/sections/Exchange/ExchangeProposalSection";
 import { useAuthStore } from "@/stores/auth.store";
-import { useLocalSearchParams, Redirect, useRouter } from "expo-router";
+import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect } from "react";
 import { ScrollView, StyleSheet } from "react-native";
 

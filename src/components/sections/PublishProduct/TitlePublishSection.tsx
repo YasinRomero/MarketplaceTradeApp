@@ -1,12 +1,17 @@
 import { HeaderSections } from "@/components/common/HeaderSections";
 import { Distance } from "@/components/icons";
 import { Breadcrumb } from "@/components/ui/Breadcrumb";
+import { useAuthStore } from "@/stores/auth.store";
+import { useCatalogStore } from "@/stores/catalog.store";
 import { colors, primitives, responsive, spacing, typography } from "@/theme";
 import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 
 export function TitlePublishSection() {
+	const currentUser = useAuthStore((state) => state.currentUser);
+	const campuses = useCatalogStore((state) => state.campuses);
 	const { width } = useWindowDimensions();
 	const isMobile = responsive.isTabletDown(width);
+	const campusName = campuses.find((campus) => String(campus.id) === String(currentUser?.sedeId))?.nombre ?? "Sede";
 
 	return (
 		<View style={[styles.section, isMobile && styles.mobileSection]}>
@@ -28,7 +33,7 @@ export function TitlePublishSection() {
 					<Distance size={18} color={colors.action.primary} />
 					<View>
 						<Text style={styles.locationLabel}>Sede asignada</Text>
-						<Text style={styles.locationValue}>Sede</Text>
+						<Text style={styles.locationValue}>{campusName}</Text>
 					</View>
 				</View>
 			</View>

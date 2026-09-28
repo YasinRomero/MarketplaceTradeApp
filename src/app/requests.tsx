@@ -43,9 +43,13 @@ const sameId = (first: ApiId | undefined, second: ApiId | undefined) => String(f
 
 // Limpieza defensiva: descarta caracteres inválidos heredados en ids ya guardados (ej. "1)" → "1").
 const sanitizeProductId = (productId: ApiId): string => {
-	const cleanId = String(productId).trim().replace(/[^A-Za-z0-9_-]/g, "");
+	const cleanId = String(productId)
+		.trim()
+		.replace(/[^A-Za-z0-9_-]/g, "");
 	if (cleanId !== String(productId)) {
-		logger.warn(`Request product id sanitized: guardado="${productId}", corregido="${cleanId}"`);
+		logger.warn(
+			`Identificador de producto de solicitud corregido: guardado="${productId}", corregido="${cleanId}"`,
+		);
 	}
 	return cleanId;
 };
@@ -78,7 +82,7 @@ export default function RequestsScreen() {
 
 		let isActive = true;
 		const loadRequests = async () => {
-			logger.info(`Loading exchange requests for user: ${currentUser.id}`);
+			logger.info(`Cargando solicitudes de intercambio del usuario: ${currentUser.id}`);
 			setIsLoading(true);
 			setError(null);
 
@@ -96,18 +100,22 @@ export default function RequestsScreen() {
 
 				const sentCount = loadedRequests.filter((request) =>
 					sameId(request.usuarioSolicitanteId, currentUser.id),
-				).length;				const receivedCount = loadedRequests.filter((request) => {
+				).length;
+				const receivedCount = loadedRequests.filter((request) => {
 					if (sameId(request.usuarioSolicitanteId, currentUser.id)) return false;
 					const target = loadedProducts.find((product) =>
 						sameId(product.id, sanitizeProductId(request.productoSolicitadoId)),
 					);
 					return Boolean(target && sameId(target.usuarioId, currentUser.id));
 				}).length;
-				logger.info(`Exchange requests loaded: total=${loadedRequests.length}, enviadas=${sentCount}, recibidas=${receivedCount}`);
+				logger.info(
+					`Solicitudes de intercambio cargadas: total=${loadedRequests.length}, enviadas=${sentCount}, recibidas=${receivedCount}`,
+				);
 			} catch (loadError) {
-				const message = loadError instanceof Error ? loadError.message : "No se pudieron cargar las solicitudes.";
+				const message =
+					loadError instanceof Error ? loadError.message : "No se pudieron cargar las solicitudes.";
 				if (isActive) setError(message);
-				logger.error("Failed to load exchange requests", loadError);
+				logger.error("No se pudieron cargar las solicitudes de intercambio", loadError);
 			} finally {
 				if (isActive) setIsLoading(false);
 			}
@@ -137,17 +145,24 @@ export default function RequestsScreen() {
 
 		let isActive = true;
 		const loadMissingTitles = async () => {
-			logger.info(`Resolving product names missing from catalog for request cards: cantidad=${missingTitleIds.size}`);
+			logger.info(`Resolviendo nombres de productos ausentes del catálogo: cantidad=${missingTitleIds.size}`);
 			for (const productId of missingTitleIds) {
 				try {
 					const fallbackProduct = await Api<ProductOption>(`/productos/${encodeURIComponent(productId)}`);
 					if (!isActive) return;
 					setProducts((current) =>
-						current.some((product) => sameId(product.id, productId)) ? current : [...current, fallbackProduct],
+						current.some((product) => sameId(product.id, productId))
+							? current
+							: [...current, fallbackProduct],
 					);
-					logger.info(`Request product name resolved: producto=${productId}, titulo=${fallbackProduct.titulo}`);
+					logger.info(
+						`Nombre de producto de solicitud resuelto: producto=${productId}, título=${fallbackProduct.titulo}`,
+					);
 				} catch (titleError) {
-					logger.error(`Failed to resolve request product name: producto=${productId}`, titleError);
+					logger.error(
+						`No se pudo resolver el nombre del producto de la solicitud: producto=${productId}`,
+						titleError,
+					);
 				}
 			}
 		};
@@ -168,12 +183,13 @@ export default function RequestsScreen() {
 	// I09: solicitudes enviadas (soy solicitante) y recibidas (soy propietario del producto solicitado).
 	const visibleRequests = currentUser
 		? requests.filter((request) => {
-			if (selectedTab === "enviadas") return sameId(request.usuarioSolicitanteId, currentUser.id);				if (sameId(request.usuarioSolicitanteId, currentUser.id)) return false;
+				if (selectedTab === "enviadas") return sameId(request.usuarioSolicitanteId, currentUser.id);
+				if (sameId(request.usuarioSolicitanteId, currentUser.id)) return false;
 				const targetProduct = products.find((product) =>
 					sameId(product.id, sanitizeProductId(request.productoSolicitadoId)),
 				);
 				return Boolean(targetProduct && sameId(targetProduct.usuarioId, currentUser.id));
-		})
+			})
 		: [];
 
 	const requestsTitle = selectedTab === "enviadas" ? "Mis solicitudes" : "Solicitudes recibidas";
@@ -183,10 +199,26 @@ export default function RequestsScreen() {
 			: "Propuestas de intercambio que otros usuarios enviaron por tus productos.";
 
 	const statusBadges: Record<string, { label: string; background: string; foreground: string }> = {
-		[EXCHANGE_REQUEST_STATUSES.PENDIENTE]: { label: "Pendiente", background: colors.background.subtle, foreground: colors.text.secondary },
-		[EXCHANGE_REQUEST_STATUSES.ACEPTADA]: { label: "Aceptada", background: colors.background.subtle, foreground: colors.action.primary },
-		[EXCHANGE_REQUEST_STATUSES.RECHAZADA]: { label: "Rechazada", background: colors.background.subtle, foreground: colors.card.red.foreground },
-		[EXCHANGE_REQUEST_STATUSES.RETIRADA]: { label: "Retirada", background: colors.background.subtle, foreground: colors.text.secondary },
+		[EXCHANGE_REQUEST_STATUSES.PENDIENTE]: {
+			label: "Pendiente",
+			background: colors.background.subtle,
+			foreground: colors.text.secondary,
+		},
+		[EXCHANGE_REQUEST_STATUSES.ACEPTADA]: {
+			label: "Aceptada",
+			background: colors.background.subtle,
+			foreground: colors.action.primary,
+		},
+		[EXCHANGE_REQUEST_STATUSES.RECHAZADA]: {
+			label: "Rechazada",
+			background: colors.background.subtle,
+			foreground: colors.card.red.foreground,
+		},
+		[EXCHANGE_REQUEST_STATUSES.RETIRADA]: {
+			label: "Retirada",
+			background: colors.background.subtle,
+			foreground: colors.text.secondary,
+		},
 	};
 
 	// F-12: el propietario del producto solicitado gestiona el estado de la propuesta.
@@ -201,13 +233,17 @@ export default function RequestsScreen() {
 		);
 		if (!targetProduct || !sameId(targetProduct.usuarioId, currentUser.id)) {
 			setActionError("Solo el propietario del producto solicitado puede gestionar esta solicitud.");
-			logger.warn(`Request management rejected because the current user does not own the requested product: solicitud=${request.id}`);
+			logger.warn(
+				`Gestión de solicitud rechazada porque el usuario actual no es propietario del producto: solicitud=${request.id}`,
+			);
 			return;
 		}
 
 		setIsActingRequestId(request.id);
 		try {
-			logger.info(`Updating exchange request status: solicitud=${request.id}, nuevoEstado=${nextEstado}`);
+			logger.info(
+				`Actualizando estado de solicitud de intercambio: solicitud=${request.id}, nuevo estado=${nextEstado}`,
+			);
 			const updatedRequest = await Api<ExchangeRequest>(
 				`/solicitudesIntercambio/${encodeURIComponent(String(request.id))}`,
 				{
@@ -220,7 +256,11 @@ export default function RequestsScreen() {
 			setRequests((current) =>
 				current.map((item) =>
 					sameId(item.id, updatedRequest.id ?? request.id)
-						? { ...item, estado: updatedRequest.estado ?? nextEstado, actualizadoEn: updatedRequest.actualizadoEn ?? null }
+						? {
+								...item,
+								estado: updatedRequest.estado ?? nextEstado,
+								actualizadoEn: updatedRequest.actualizadoEn ?? null,
+							}
 						: item,
 				),
 			);
@@ -229,11 +269,13 @@ export default function RequestsScreen() {
 					? `Solicitud #${request.id} aceptada. Coordina el intercambio con la otra persona.`
 					: `Solicitud #${request.id} rechazada.`,
 			);
-			logger.info(`Exchange request status updated: solicitud=${request.id}, estado=${nextEstado}`);
+			logger.info(
+				`Estado de solicitud de intercambio actualizado: solicitud=${request.id}, estado=${nextEstado}`,
+			);
 		} catch (updateError) {
 			const message = updateError instanceof Error ? updateError.message : "No se pudo actualizar la solicitud.";
 			setActionError(message);
-			logger.error("Failed to update exchange request status", updateError);
+			logger.error("No se pudo actualizar el estado de la solicitud de intercambio", updateError);
 		} finally {
 			setIsActingRequestId(null);
 		}
@@ -246,15 +288,25 @@ export default function RequestsScreen() {
 				<View style={styles.container}>
 					<HeaderSections size="2xl" title={requestsTitle} description={requestsDescription} />
 
-					<Tab tabs={requestTabs} selectedId={selectedTab} onChange={(id) => setSelectedTab(id as RequestTabId)} />
+					<Tab
+						tabs={requestTabs}
+						selectedId={selectedTab}
+						onChange={(id) => setSelectedTab(id as RequestTabId)}
+					/>
 
-					{isLoading && <Message title="Cargando solicitudes" message="Estamos consultando tus intercambios." />}
+					{isLoading && (
+						<Message title="Cargando solicitudes" message="Estamos consultando tus intercambios." />
+					)}
 					{error && !isLoading && <Message title="No se pudieron cargar las solicitudes" message={error} />}
 					{actionError && <Message title="No se pudo completar la acción" message={actionError} />}
 					{success && <Message title="Solicitud actualizada" message={success} />}
 					{!isLoading && !error && visibleRequests.length === 0 && (
 						<Message
-							title={selectedTab === "enviadas" ? "Aún no tienes solicitudes" : "Aún no tienes solicitudes recibidas"}
+							title={
+								selectedTab === "enviadas"
+									? "Aún no tienes solicitudes"
+									: "Aún no tienes solicitudes recibidas"
+							}
 							message={
 								selectedTab === "enviadas"
 									? "Cuando propongas un intercambio aparecerá aquí."
@@ -266,13 +318,16 @@ export default function RequestsScreen() {
 					{!isLoading && !error && visibleRequests.length > 0 && (
 						<View style={styles.list}>
 							{visibleRequests.map((request) => {
-								const badge = statusBadges[request.estado] ?? statusBadges[EXCHANGE_REQUEST_STATUSES.PENDIENTE];
+								const badge =
+									statusBadges[request.estado] ?? statusBadges[EXCHANGE_REQUEST_STATUSES.PENDIENTE];
 								return (
 									<View key={String(request.id)} style={styles.card}>
 										<View style={styles.header}>
 											<Text style={styles.title}>{`Solicitud #${request.id}`}</Text>
 											<View style={[styles.badge, { backgroundColor: badge.background }]}>
-												<Text style={[styles.badgeText, { color: badge.foreground }]}>{badge.label}</Text>
+												<Text style={[styles.badgeText, { color: badge.foreground }]}>
+													{badge.label}
+												</Text>
 											</View>
 										</View>
 
@@ -291,11 +346,11 @@ export default function RequestsScreen() {
 											<Pressable
 												accessibilityRole="button"
 												onPress={() =>
-												router.push({
-													pathname: "/product/[id]",
-													params: { id: sanitizeProductId(request.productoSolicitadoId) },
-												})
-											}
+													router.push({
+														pathname: "/product/[id]",
+														params: { id: sanitizeProductId(request.productoSolicitadoId) },
+													})
+												}
 												style={styles.chatButton}
 											>
 												<Text style={styles.chatButtonText}>Ver producto solicitado</Text>
@@ -306,28 +361,40 @@ export default function RequestsScreen() {
 													<>
 														<ButtonRounded
 															disabled={isActingRequestId !== null}
-															onPress={() => void handleUpdateRequestStatus(request, EXCHANGE_REQUEST_STATUSES.ACEPTADA)}
+															onPress={() =>
+																void handleUpdateRequestStatus(
+																	request,
+																	EXCHANGE_REQUEST_STATUSES.ACEPTADA,
+																)
+															}
 														>
 															Aceptar intercambio
 														</ButtonRounded>
 														<ButtonOutline
 															disabled={isActingRequestId !== null}
-															onPress={() => void handleUpdateRequestStatus(request, EXCHANGE_REQUEST_STATUSES.RECHAZADA)}
+															onPress={() =>
+																void handleUpdateRequestStatus(
+																	request,
+																	EXCHANGE_REQUEST_STATUSES.RECHAZADA,
+																)
+															}
 														>
 															Rechazar
 														</ButtonOutline>
 													</>
 												)}
-										<ButtonOutline
-											onPress={() =>
-												router.push({
-													pathname: "/product/[id]",
-													params: { id: sanitizeProductId(request.productoOfrecidoId) },
-												})
-											}
-										>
-											{`Ver: ${productTitles(request.productoOfrecidoId)}`}
-										</ButtonOutline>
+												<ButtonOutline
+													onPress={() =>
+														router.push({
+															pathname: "/product/[id]",
+															params: {
+																id: sanitizeProductId(request.productoOfrecidoId),
+															},
+														})
+													}
+												>
+													{`Ver: ${productTitles(request.productoOfrecidoId)}`}
+												</ButtonOutline>
 											</View>
 										)}
 									</View>

@@ -4,10 +4,11 @@ import { InputWithLabel } from "@/components/common/InputWithLabel";
 import { Message } from "@/components/common/Message";
 import { SelectLabel } from "@/components/common/SelectLabel";
 import { News, Tune } from "@/components/icons";
-import { ButtonOutline } from "@/components/ui/Button";
+import { ButtonOutline, ButtonRounded } from "@/components/ui/Button";
 import { ApiId } from "@/schemas/product.schema";
 import { colors, radius, responsive, spacing } from "@/theme";
-import { StyleProp, StyleSheet, useWindowDimensions, View, ViewStyle } from "react-native";
+import { useState } from "react";
+import { Image, StyleProp, StyleSheet, Text, useWindowDimensions, View, ViewStyle } from "react-native";
 
 export interface PublicationCategory {
 	id: ApiId;
@@ -28,6 +29,7 @@ export interface ProductInformationCardProps {
 	campusName?: string;
 	disabled?: boolean;
 	onChange: (product: ProductInformation) => void;
+	onImagePress?: () => void;
 	style?: StyleProp<ViewStyle>;
 }
 
@@ -37,13 +39,13 @@ export function ProductInformationCard({
 	campusName,
 	disabled = false,
 	onChange,
+	onImagePress,
 	style,
 }: ProductInformationCardProps) {
 	const { width } = useWindowDimensions();
 	const isTabletDown = responsive.isTabletDown(width);
-	const selectedCategory = categories.find(
-		(category) => String(category.id) === String(value.categoriaId),
-	)?.nombre;
+	const [visibleImages, setVisibleImages] = useState<Record<number, boolean>>({});
+	const selectedCategory = categories.find((category) => String(category.id) === String(value.categoriaId))?.nombre;
 
 	const updateAttribute = (index: number, field: "nombre" | "valor", fieldValue: string) => {
 		onChange({
@@ -59,6 +61,11 @@ export function ProductInformationCard({
 			...value,
 			imagenes: value.imagenes.map((image, imageIndex) => (imageIndex === index ? url : image)),
 		});
+	};
+
+	const showImage = (index: number) => {
+		setVisibleImages((current) => ({ ...current, [index]: true }));
+		onImagePress?.();
 	};
 
 	return (
@@ -126,7 +133,12 @@ export function ProductInformationCard({
 						/>
 						<ButtonOutline
 							disabled={disabled}
-							onPress={() => onChange({ ...value, atributos: value.atributos.filter((_, itemIndex) => itemIndex !== index) })}
+							onPress={() =>
+								onChange({
+									...value,
+									atributos: value.atributos.filter((_, itemIndex) => itemIndex !== index),
+								})
+							}
 						>
 							Quitar
 						</ButtonOutline>
@@ -143,23 +155,45 @@ export function ProductInformationCard({
 			<View style={styles.properties}>
 				<HeaderSections size="medium" title="Imágenes por URL" />
 				{value.imagenes.map((image, index) => (
-					<View key={`image-${index}`} style={[styles.row, isTabletDown && styles.mobileRow]}>
-						<InputWithLabel
-							label={`Imagen ${index + 1}`}
-							value={image}
-							onChangeText={(url) => updateImage(index, url)}
-							placeholder="https://ejemplo.com/producto.jpg"
-							autoCapitalize="none"
-							keyboardType="url"
-							editable={!disabled}
-							containerStyle={styles.flexField}
-						/>
-						<ButtonOutline
-							disabled={disabled}
-							onPress={() => onChange({ ...value, imagenes: value.imagenes.filter((_, itemIndex) => itemIndex !== index) })}
-						>
-							Quitar
-						</ButtonOutline>
+					<View key={`image-${index}`} style={styles.properties}>
+						<View style={[styles.row, isTabletDown && styles.mobileRow]}>
+							<InputWithLabel
+								label={`Imagen ${index + 1}`}
+								value={image}
+								onChangeText={(url) => updateImage(index, url)}
+								placeholder="https://ejemplo.com/producto.jpg"
+								autoCapitalize="none"
+								keyboardType="url"
+								editable={!disabled}
+								containerStyle={styles.flexField}
+							/>
+							<ButtonOutline
+								disabled={disabled}
+								onPress={() =>
+									onChange({
+										...value,
+										imagenes: value.imagenes.filter((_, itemIndex) => itemIndex !== index),
+									})
+								}
+							>
+								Quitar
+							</ButtonOutline>
+							<ButtonRounded disabled={disabled} onPress={() => showImage(index)}>
+								Cargar imagen
+							</ButtonRounded>
+						</View>
+						{visibleImages[index] &&
+							(image.trim() ? (
+								<Image
+									source={{ uri: image.trim() }}
+									resizeMode="contain"
+									style={styles.imagePreview}
+								/>
+							) : (
+								<View style={styles.imagePlaceholder}>
+									<Text style={styles.imagePlaceholderText}>Vista previa de imagen</Text>
+								</View>
+							))}
 					</View>
 				))}
 				<ButtonOutline
@@ -183,10 +217,56 @@ const styles = StyleSheet.create({
 		borderColor: colors.border.default,
 		borderRadius: radius.xl,
 	},
-	row: { width: "100%", flexDirection: "row", alignItems: "flex-end", gap: spacing.md },
-	flexField: { flex: 1, minWidth: 0 },
-	descriptionInput: { height: 108 },
-	properties: { width: "100%", gap: spacing.md },
-	mobileCard: { padding: spacing.lg, gap: spacing.lg },
-	mobileRow: { flexDirection: "column", alignItems: "stretch" },
+
+	row: {
+		width: "100%",
+		flexDirection: "row",
+		alignItems: "flex-end",
+		gap: spacing.md,
+	},
+
+	flexField: {
+		flex: 1,
+		minWidth: 0,
+	},
+
+	descriptionInput: {
+		height: 108,
+	},
+
+	properties: {
+		width: "100%",
+		gap: spacing.md,
+	},
+
+	mobileCard: {
+		padding: spacing.lg,
+		gap: spacing.lg,
+	},
+
+	mobileRow: {
+		flexDirection: "column",
+		alignItems: "stretch",
+	},
+
+	imagePreview: {
+		width: "100%",
+		height: 180,
+		borderRadius: radius.md,
+	},
+
+	imagePlaceholder: {
+		width: "100%",
+		height: 180,
+		alignItems: "center",
+		justifyContent: "center",
+		backgroundColor: colors.background.page,
+		borderWidth: 1,
+		borderColor: colors.border.default,
+		borderRadius: radius.md,
+	},
+
+	imagePlaceholderText: {
+		color: colors.text.secondary,
+	},
 });

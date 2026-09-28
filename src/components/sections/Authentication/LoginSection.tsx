@@ -42,7 +42,7 @@ export function LoginSection() {
 		setFieldErrors({});
 		setIsSubmitting(true);
 
-		logger.info(`Login attempt: ${validation.data.correo}`);
+		logger.info(`Intento de inicio de sesión: ${validation.data.correo}`);
 
 		try {
 			const response = await Api<UserType[]>(`/usuarios?correo=${encodeURIComponent(validation.data.correo)}`);
@@ -51,25 +51,25 @@ export function LoginSection() {
 
 			if (!user || user.contrasenaHash !== validation.data.contrasena) {
 				setError("Correo o contraseña incorrectos.");
-				logger.warn(`Login rejected due to invalid credentials: ${validation.data.correo}`);
+				logger.warn(`Inicio de sesión rechazado por credenciales inválidas: ${validation.data.correo}`);
 				return;
 			}
 
 			if (!user.estaActivo) {
 				setError("Tu cuenta institucional está inactiva.");
-				logger.warn(`Login rejected because user is inactive: ${validation.data.correo}`);
+				logger.warn(`Inicio de sesión rechazado porque el usuario está inactivo: ${validation.data.correo}`);
 				return;
 			}
 
 			const sessionUser = UserSessionSchema.parse(user);
 			setSession(sessionUser, createDemoToken(sessionUser));
 
-			logger.info(`User logged in: ${user.correo}`);
+			logger.info(`Usuario inició sesión: ${user.correo}`);
 			router.replace("/marketplace");
 		} catch (loginError) {
 			const message = loginError instanceof Error ? loginError.message : "No se pudo iniciar sesión.";
 			setError(message);
-			logger.error("Login failed", loginError);
+			logger.error("Falló el inicio de sesión", loginError);
 		} finally {
 			setIsSubmitting(false);
 		}
@@ -133,8 +133,8 @@ export function LoginSection() {
 							<VerifiedUser size={16} color={colors.action.primary} />
 						</View>
 					}
-					title="Simulación académica"
-					message="La sesión usa JSON Server y un token demostrativo. No representa seguridad de producción."
+					title="ENTORNO SEGURO"
+					message="Acceso restringido a estudiantes, docentes y personal con correo institucional activo."
 					style={styles.securityMessage}
 				/>
 			</View>
@@ -198,7 +198,6 @@ const styles = StyleSheet.create({
 	},
 	securityMessage: {
 		width: "100%",
-		minHeight: 100,
 		padding: spacing.md,
 	},
 	messageIcon: {

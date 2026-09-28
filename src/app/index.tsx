@@ -6,11 +6,14 @@ import { HeroSection } from "@/components/sections/LandingPage/HeroSection";
 import { ProceduresSection } from "@/components/sections/LandingPage/ProceduresSection";
 import { PublishProductsSection } from "@/components/sections/LandingPage/PublishProductsSection";
 import { useFilters } from "@/hooks/useFilters";
-import { useRouter } from "expo-router";
-import { ScrollView, StyleSheet } from "react-native";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useRef } from "react";
+import { LayoutChangeEvent, ScrollView, StyleSheet } from "react-native";
 
 export default function HomeScreen() {
 	const router = useRouter();
+	const { section } = useLocalSearchParams<{ section?: string }>();
+	const scrollViewRef = useRef<ScrollView>(null);
 	const {
 		filters,
 		selectedCampusName,
@@ -27,7 +30,12 @@ export default function HomeScreen() {
 	};
 
 	return (
-		<ScrollView style={styles.screen} contentContainerStyle={styles.contentContainer} stickyHeaderIndices={[0]}>
+		<ScrollView
+			ref={scrollViewRef}
+			style={styles.screen}
+			contentContainerStyle={styles.contentContainer}
+			stickyHeaderIndices={[0]}
+		>
 			<Header />
 			<HeroSection
 				searchBarProps={{
@@ -44,7 +52,16 @@ export default function HomeScreen() {
 			/>
 			<CategorySection onCategoryPress={() => router.push("/marketplace")} />
 			<PublishProductsSection />
-			<FunctionsSection />
+			<FunctionsSection
+				onLayout={(event: LayoutChangeEvent) => {
+					if (section === "functions") {
+						scrollViewRef.current?.scrollTo({
+							y: Math.max(0, event.nativeEvent.layout.y + 150),
+							animated: true,
+						});
+					}
+				}}
+			/>
 			<ProceduresSection />
 			<Footer />
 		</ScrollView>

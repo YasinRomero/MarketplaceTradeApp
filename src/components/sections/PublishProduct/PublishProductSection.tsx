@@ -78,7 +78,7 @@ export function PublishProductSection({ productId, style }: PublishProductSectio
 				setCampusName(campus.nombre);
 
 				if (!productId) return;
-				logger.info(`Loading product publication for editing: ${productId}`);
+				logger.info(`Cargando publicación para editar: ${productId}`);
 				const encodedProductId = encodeURIComponent(productId);
 				const [loadedProduct, loadedAttributes, loadedImages] = await Promise.all([
 					Api<ProductType>(`/productos/${encodedProductId}`),
@@ -89,7 +89,7 @@ export function PublishProductSection({ productId, style }: PublishProductSectio
 				if (String(product.usuarioId) !== String(currentUser.id)) {
 					setIsAuthorized(false);
 					setError("No puedes editar una publicación que pertenece a otro usuario.");
-					logger.warn(`Product edit rejected because ownership does not match: ${productId}`);
+					logger.warn(`Edición de producto rechazada porque el propietario no coincide: ${productId}`);
 					return;
 				}
 				if (!isActive) return;
@@ -99,18 +99,23 @@ export function PublishProductSection({ productId, style }: PublishProductSectio
 					categoriaId: product.categoriaId,
 					atributos:
 						loadedAttributes.length > 0
-							? loadedAttributes.map((attribute) => ({ nombre: attribute.nombre, valor: attribute.valor }))
+							? loadedAttributes.map((attribute) => ({
+									nombre: attribute.nombre,
+									valor: attribute.valor,
+								}))
 							: [{ nombre: "", valor: "" }],
 					imagenes:
 						loadedImages.length > 0
-							? [...loadedImages].sort((first, second) => first.orden - second.orden).map((image) => image.url)
+							? [...loadedImages]
+									.sort((first, second) => first.orden - second.orden)
+									.map((image) => image.url)
 							: [""],
 				});
-				logger.info(`Product publication loaded for editing: ${productId}`);
+				logger.info(`Publicación cargada para editar: ${productId}`);
 			} catch (loadError) {
 				const message = loadError instanceof Error ? loadError.message : "No se pudo cargar el formulario.";
 				if (isActive) setError(message);
-				logger.error("Failed to load product publication form", loadError);
+				logger.error("No se pudo cargar el formulario de publicación", loadError);
 			} finally {
 				if (isActive) setIsLoading(false);
 			}
@@ -162,7 +167,7 @@ export function PublishProductSection({ productId, style }: PublishProductSectio
 				}),
 			),
 		);
-		logger.info(`Product attributes created: ${attributes.length}`);
+		logger.info(`Atributos del producto creados: ${attributes.length}`);
 
 		await Promise.all(
 			images.map((url: string, index: number) =>
@@ -173,7 +178,7 @@ export function PublishProductSection({ productId, style }: PublishProductSectio
 				}),
 			),
 		);
-		logger.info(`Product images created: ${images.length}`);
+		logger.info(`Imágenes del producto creadas: ${images.length}`);
 	};
 
 	const handleSave = async () => {
@@ -208,7 +213,7 @@ export function PublishProductSection({ productId, style }: PublishProductSectio
 				if (String(currentProduct.usuarioId) !== String(currentUser.id)) {
 					throw new Error("No puedes editar una publicación que pertenece a otro usuario.");
 				}
-				logger.info(`Updating product publication: ${productId}`);
+				logger.info(`Actualizando publicación: ${productId}`);
 				savedProduct = ProductSchema.parse(
 					await Api<ProductType>(`/productos/${encodeURIComponent(productId)}`, {
 						method: "PATCH",
@@ -222,7 +227,7 @@ export function PublishProductSection({ productId, style }: PublishProductSectio
 					}),
 				);
 			} else {
-				logger.info(`Creating product publication: ${validation.data.titulo}`);
+				logger.info(`Creando publicación: ${validation.data.titulo}`);
 				savedProduct = ProductSchema.parse(
 					await Api<ProductType>("/productos", {
 						method: "POST",
@@ -243,20 +248,27 @@ export function PublishProductSection({ productId, style }: PublishProductSectio
 			}
 
 			await replaceRelatedData(savedProduct.id, validation.data.atributos, validation.data.imagenes);
-			logger.info(`${productId ? "Product publication updated" : "Product publication created"}: ${savedProduct.id}`);
-			setSuccess(productId ? "La publicación se actualizó correctamente." : "La publicación se creó correctamente.");
+			logger.info(`${productId ? "Publicación actualizada" : "Publicación creada"}: ${savedProduct.id}`);
+			setSuccess(
+				productId ? "La publicación se actualizó correctamente." : "La publicación se creó correctamente.",
+			);
 			setTimeout(() => router.replace("/publications"), 600);
 		} catch (saveError) {
 			const message = saveError instanceof Error ? saveError.message : "No se pudo guardar la publicación.";
 			setError(message);
-			logger.error("Product publication failed", saveError);
+			logger.error("Falló la publicación del producto", saveError);
 		} finally {
 			setIsSaving(false);
 		}
 	};
 
+	const handleImageUpload = () => {
+		logger.info("Cargando imagen...");
+	};
+
 	if (isLoading) return <Message title="Cargando publicación" message="Estamos preparando el formulario." />;
-	if (!isAuthorized) return <Message title="Edición no autorizada" message={error ?? "No puedes editar esta publicación."} />;
+	if (!isAuthorized)
+		return <Message title="Edición no autorizada" message={error ?? "No puedes editar esta publicación."} />;
 
 	return (
 		<View style={[styles.section, isTabletDown && styles.mobileSection, style]}>
@@ -268,6 +280,7 @@ export function PublishProductSection({ productId, style }: PublishProductSectio
 						campusName={campusName}
 						disabled={isSaving}
 						onChange={setForm}
+						onImagePress={handleImageUpload}
 					/>
 					{error && <Message title="No se pudo guardar" message={error} />}
 					{success && <Message title="Publicación guardada" message={success} />}
@@ -294,7 +307,14 @@ export function PublishProductSection({ productId, style }: PublishProductSectio
 
 const styles = StyleSheet.create({
 	section: { width: "100%", padding: spacing["2xl"] },
-	layout: { width: "100%", maxWidth: 1232, alignSelf: "center", flexDirection: "row", alignItems: "flex-start", gap: spacing["2xl"] },
+	layout: {
+		width: "100%",
+		maxWidth: 1232,
+		alignSelf: "center",
+		flexDirection: "row",
+		alignItems: "flex-start",
+		gap: spacing["2xl"],
+	},
 	leftColumn: { flex: 1, minWidth: 0, gap: spacing["2xl"] },
 	previewColumn: { width: 389, maxWidth: "100%" },
 	mobileSection: { padding: spacing.lg },

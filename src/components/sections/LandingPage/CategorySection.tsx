@@ -89,7 +89,7 @@ export function CategorySection({ onCategoryPress }: CategorySectionProps) {
 		<View style={styles.section}>
 			<View style={styles.inner}>
 				<View style={[styles.titleSection, isTabletDown && styles.mobileTitleSection]}>
-					<LandingParagraph subtitle="EXPLORA POR ÁREA DE ESTUDIO" title="Categorías Universitarias Clave" />
+					<LandingParagraph subtitle="EXPLORA POR ÁREA DE ESTUDIO" title="Categorías Universitarias" />
 					<Text style={styles.description}>
 						Encuentra exactamente los materiales específicos que demanda tu carrera sin intermediarios ni
 						cobros sorpresa.
@@ -123,7 +123,9 @@ const styles = StyleSheet.create({
 	},
 
 	inner: {
+		width: "100%",
 		maxWidth: 1216,
+		alignSelf: "center",
 		gap: 40,
 	},
 

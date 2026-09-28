@@ -24,7 +24,7 @@ export const useCatalogStore = create<CatalogStore>((set) => ({
 			error: null,
 		});
 
-		logger.info("Loading categories and campuses");
+		logger.info("Cargando categorías y sedes");
 
 		try {
 			const [categories, campuses] = await Promise.all([
@@ -33,11 +33,11 @@ export const useCatalogStore = create<CatalogStore>((set) => ({
 			]);
 
 			set({ categories, campuses });
-			logger.info(`Catalogs loaded: ${categories.length} categories, ${campuses.length} campuses`);
+			logger.info(`Catálogos cargados: ${categories.length} categorías y ${campuses.length} sedes`);
 		} catch (error) {
 			const message = error instanceof Error ? error.message : "No se pudieron cargar los catálogos.";
 			set({ error: message });
-			logger.error("Failed to load categories and campuses", error);
+			logger.error("No se pudieron cargar las categorías y sedes", error);
 		} finally {
 			set({ isLoading: false });
 		}

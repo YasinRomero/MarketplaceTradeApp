@@ -108,14 +108,14 @@ export default function ProfileScreen() {
 			});
 
 			setSession(updatedUser, useAuthStore.getState().token ?? "");
-			logger.info(`User profile updated: ${updatedUser.correo}`);
+			logger.info(`Perfil de usuario actualizado: ${updatedUser.correo}`);
 			setSuccess("Tu perfil se actualizó correctamente.");
 		} catch (saveError) {
 			const message = saveError instanceof Error ? saveError.message : "No se pudo actualizar el perfil.";
 
 			setError(message);
 
-			logger.error("Failed to update user profile", saveError);
+			logger.error("No se pudo actualizar el perfil de usuario", saveError);
 		} finally {
 			setIsSaving(false);
 		}
@@ -123,7 +123,7 @@ export default function ProfileScreen() {
 
 	const handleSignOut = () => {
 		if (currentUser) {
-			logger.info(`User logged out: ${currentUser.correo}`);
+			logger.info(`Usuario cerró sesión: ${currentUser.correo}`);
 		}
 
 		clearSession();

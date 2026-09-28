@@ -11,6 +11,7 @@ import { UserSessionType } from "@/schemas/auth.schema";
 import { CampusType } from "@/schemas/campus.scheme";
 import { ProductAttributeType, ProductImageType, ProductType } from "@/schemas/product.schema";
 import { useAuthStore } from "@/stores/auth.store";
+import { useFilterStore } from "@/stores/filter.store";
 import { colors, responsive, spacing } from "@/theme";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
@@ -37,6 +38,7 @@ export function ProductDetailSection({
 	style,
 }: ProductDetailSectionProps) {
 	const router = useRouter();
+	const setFilters = useFilterStore((state) => state.setFilters);
 	const { width } = useWindowDimensions();
 	const isTabletDown = responsive.isTabletDown(width);
 
@@ -60,7 +62,7 @@ export function ProductDetailSection({
 				return;
 			}
 
-			logger.info(`Loading product detail: ${productId}`);
+			logger.info(`Cargando detalle del producto: ${productId}`);
 			try {
 				const encodedProductId = encodeURIComponent(productId);
 				const [loadedProduct, loadedImages, loadedAttributes] = await Promise.all([
@@ -71,16 +73,23 @@ export function ProductDetailSection({
 
 				// Referencias resueltas en vivo (usuarios, sedes, categorías) para reflejar los datos de db.json.
 				const [loadedAuthor, loadedCampus, loadedCategory] = await Promise.all([
-					Api<UserSessionType>(`/usuarios/${encodeURIComponent(String(loadedProduct.usuarioId))}`).catch(() => null),
+					Api<UserSessionType>(`/usuarios/${encodeURIComponent(String(loadedProduct.usuarioId))}`).catch(
+						() => null,
+					),
 					Api<CampusType>(`/sedes/${encodeURIComponent(String(loadedProduct.sedeId))}`).catch(() => null),
-					Api<{ nombre: string }>(`/categorias/${encodeURIComponent(String(loadedProduct.categoriaId))}`).catch(() => null),
+					Api<{ nombre: string }>(
+						`/categorias/${encodeURIComponent(String(loadedProduct.categoriaId))}`,
+					).catch(() => null),
 				]);
 
 				if (isActive) {
 					setProduct(loadedProduct);
 					setProductImages(
 						loadedImages
-							.sort((first: ProductImageType, second: ProductImageType) => (first.orden ?? 0) - (second.orden ?? 0))
+							.sort(
+								(first: ProductImageType, second: ProductImageType) =>
+									(first.orden ?? 0) - (second.orden ?? 0),
+							)
 							.map((image: ProductImageType) => ({ uri: image.url })),
 					);
 					setAttributes(loadedAttributes);
@@ -88,11 +97,11 @@ export function ProductDetailSection({
 					setCampus(loadedCampus);
 					setCategoryName(loadedCategory?.nombre ?? null);
 				}
-				logger.info(`Product detail loaded: ${productId}`);
+				logger.info(`Detalle del producto cargado: ${productId}`);
 			} catch (loadError) {
 				const message = loadError instanceof Error ? loadError.message : "Unknown error";
 				if (isActive) setError(message);
-				logger.error(`Failed to load product detail ${productId}`, loadError);
+				logger.error(`No se pudo cargar el detalle del producto ${productId}`, loadError);
 			} finally {
 				if (isActive) setIsLoading(false);
 			}
@@ -140,9 +149,15 @@ export function ProductDetailSection({
 			<View style={styles.content}>
 				<DetailsProductBreadcrumb
 					items={[
-						{ label: "Inicio" },
-						{ label: "Marketplace" },
-						{ label: resolvedCategoryName },
+						{ label: "Inicio", onPress: () => router.push("/") },
+						{ label: "Marketplace", onPress: () => router.push("/marketplace") },
+						{
+							label: resolvedCategoryName,
+							onPress: () => {
+								setFilters({ selectedCategoryId: Number(product.categoriaId) });
+								router.push("/marketplace");
+							},
+						},
 						{ label: product.titulo },
 					]}
 				/>
@@ -163,7 +178,10 @@ export function ProductDetailSection({
 						<TechnicalSpecsCard
 							specs={
 								attributes.length > 0
-									? attributes.map((attribute) => ({ label: attribute.nombre, value: attribute.valor }))
+									? attributes.map((attribute) => ({
+											label: attribute.nombre,
+											value: attribute.valor,
+										}))
 									: [{ label: "Características", value: "Sin atributos registrados" }]
 							}
 						/>

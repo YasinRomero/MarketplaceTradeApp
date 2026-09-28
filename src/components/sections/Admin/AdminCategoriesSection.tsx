@@ -82,7 +82,7 @@ export function AdminCategoriesSection({ onUpdated }: AdminCategoriesSectionProp
 					body: JSON.stringify({ ...validation.data, estaActivo: true, creadoEn: new Date().toISOString() }),
 				});
 
-				logger.info(`Category created: ${validation.data.nombre}`);
+				logger.info(`Categoría creada: ${validation.data.nombre}`);
 				setSuccess(`La categoría "${validation.data.nombre}" se registró correctamente.`);
 			} else {
 				await Api(`/categorias/${encodeURIComponent(String(editingId))}`, {
@@ -91,7 +91,7 @@ export function AdminCategoriesSection({ onUpdated }: AdminCategoriesSectionProp
 					body: JSON.stringify({ nombre: validation.data.nombre, descripcion: validation.data.descripcion }),
 				});
 
-				logger.info(`Category updated: ${editingId}`);
+				logger.info(`Categoría actualizada: ${editingId}`);
 				setSuccess(`La categoría "${validation.data.nombre}" se actualizó correctamente.`);
 			}
 
@@ -102,7 +102,7 @@ export function AdminCategoriesSection({ onUpdated }: AdminCategoriesSectionProp
 		} catch (saveError) {
 			const message = saveError instanceof Error ? saveError.message : "No se pudo guardar la categoría.";
 			setFormError(message);
-			logger.error("Failed to save category", saveError);
+			logger.error("No se pudo guardar la categoría", saveError);
 		} finally {
 			setIsSaving(false);
 		}
@@ -122,7 +122,7 @@ export function AdminCategoriesSection({ onUpdated }: AdminCategoriesSectionProp
 				body: JSON.stringify({ estaActivo: !category.estaActivo }),
 			});
 
-			logger.info(`Category visibility updated: ${category.id} -> ${!category.estaActivo}`);
+			logger.info(`Visibilidad de la categoría actualizada: ${category.id} -> ${!category.estaActivo}`);
 			setSuccess(`La categoría "${category.nombre}" quedó ${category.estaActivo ? "oculta" : "visible"}.`);
 
 			await loadCatalogs();
@@ -130,7 +130,7 @@ export function AdminCategoriesSection({ onUpdated }: AdminCategoriesSectionProp
 		} catch (toggleError) {
 			const message = toggleError instanceof Error ? toggleError.message : "No se pudo actualizar la categoría.";
 			setFormError(message);
-			logger.error("Failed to toggle category", toggleError);
+			logger.error("No se pudo cambiar la visibilidad de la categoría", toggleError);
 		} finally {
 			setWorkingId(null);
 		}

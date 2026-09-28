@@ -35,7 +35,7 @@ export function ProceduresSection() {
 						icon={<PhotoCamera size={24} color={primitives.cyan.main} />}
 						badge="TRANSPARENCIA"
 						title="Evidencias Obligatorias"
-						description="Registro fotográfico detallado del estado real y prueba funcional requerida antes de publicar o aceptar cualquier oferta de intercambio."
+						description="Registro fotográfico antes de publicar o aceptar cualquier oferta de intercambio."
 						style={styles.card}
 					/>
 					<CardProcedure
