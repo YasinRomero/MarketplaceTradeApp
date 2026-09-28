@@ -15,6 +15,12 @@ export const ExchangeRequestSchema = z.object({
 	actualizadoEn: z.string().nullable(),
 });
 
+// F-10: datos que el solicitante envía al proponer un intercambio desde el detalle del producto.
+export const ExchangeProposalFormSchema = z.object({
+	productoSolicitadoId: ApiIdSchema,
+	productoOfrecidoId: ApiIdSchema,
+});
+
 export const ExchangeSchema = z.object({
 	id: ApiIdSchema,
 	solicitudIntercambioId: ApiIdSchema,
@@ -31,3 +37,7 @@ export const ExchangeSchema = z.object({
 	canceladoEn: z.string().nullable(),
 	creadoEn: z.string(),
 });
+
+export type ExchangeRequestType = z.infer<typeof ExchangeRequestSchema>;
+export type ExchangeType = z.infer<typeof ExchangeSchema>;
+export type ExchangeProposalFormType = z.infer<typeof ExchangeProposalFormSchema>;

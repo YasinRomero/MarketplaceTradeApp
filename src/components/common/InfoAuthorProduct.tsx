@@ -21,6 +21,8 @@ export interface InfoAuthorProductProps {
 	details: string;
 	location: string;
 	authorMessage: string;
+	rating?: string;
+	responseTime?: string;
 	exchangesLabel?: string;
 	avatar?: ImageSourcePropType;
 	institutionIcon?: ReactNode;
@@ -34,6 +36,8 @@ export function InfoAuthorProduct({
 	details,
 	location,
 	authorMessage,
+	rating,
+	responseTime,
 	exchangesLabel,
 	avatar,
 	institutionIcon = <School size={16} color={colors.text.primary} />,

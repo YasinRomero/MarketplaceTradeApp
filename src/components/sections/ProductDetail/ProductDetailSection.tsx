@@ -61,7 +61,8 @@ export function ProductDetailSection({
 			}
 
 			logger.info(`Loading product detail: ${productId}`);
-			try {				const encodedProductId = encodeURIComponent(productId);
+			try {
+				const encodedProductId = encodeURIComponent(productId);
 				const [loadedProduct, loadedImages, loadedAttributes] = await Promise.all([
 					Api<ProductType>(`/productos/${encodedProductId}`),
 					Api<ProductImageType[]>(`/productosImagenes?productoId=${encodedProductId}`),
@@ -79,9 +80,9 @@ export function ProductDetailSection({
 					setProduct(loadedProduct);
 					setProductImages(
 						loadedImages
-							.sort((first: ProductImageType, second: ProductImageType) => first.orden - second.orden)
+							.sort((first: ProductImageType, second: ProductImageType) => (first.orden ?? 0) - (second.orden ?? 0))
 							.map((image: ProductImageType) => ({ uri: image.url })),
-						);
+					);
 					setAttributes(loadedAttributes);
 					setAuthor(loadedAuthor);
 					setCampus(loadedCampus);
@@ -125,7 +126,13 @@ export function ProductDetailSection({
 			router.push("/auth");
 			return;
 		}
-		setProposalMessage("El envío de solicitudes de intercambio se habilitará en una fase posterior.");
+		// F-10: el propietario no puede proponer intercambio sobre su propia publicación.
+		if (isOwner) {
+			setProposalMessage("Esta publicación es tuya: no puedes proponer un intercambio sobre ella.");
+			return;
+		}
+		// F-10: derivar al formulario de propuesta llevando el producto solicitado.
+		router.push({ pathname: "/request/proponer", params: { productId: String(product.id) } });
 	};
 
 	return (
@@ -186,6 +193,7 @@ export function ProductDetailSection({
 						<InfoAuthorProduct
 							authorName={authorName}
 							institution={resolvedSiteName}
+							details="Usuario verificado"
 							rating="Miembro institucional"
 							responseTime="Coordinación pendiente"
 							location={resolvedSiteName}

@@ -12,6 +12,7 @@ export interface TransactionReview {
 
 export interface CardTransactionProductProps {
 	primaryBadge: string;
+	secondaryBadge?: string;
 	title: string;
 	price?: string;
 	priceDescription?: string;
@@ -26,6 +27,7 @@ export interface CardTransactionProductProps {
 
 export function CardTransactionProduct({
 	primaryBadge,
+	secondaryBadge,
 	title,
 	price,
 	priceDescription,
@@ -41,6 +43,11 @@ export function CardTransactionProduct({
 		<View style={[styles.card, style]}>
 			<View style={styles.badges}>
 				<BadgeBlack>{primaryBadge}</BadgeBlack>
+				{secondaryBadge && (
+				<View style={styles.secondaryBadge}>
+					<Text style={styles.secondaryBadgeText}>{secondaryBadge}</Text>
+				</View>
+			)}
 			</View>
 
 			<View style={styles.titleSection}>

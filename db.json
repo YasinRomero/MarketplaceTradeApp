@@ -226,6 +226,15 @@
       "estado": "PENDIENTE",
       "creadoEn": "2026-09-28T00:00:00Z",
       "actualizadoEn": null
+    },
+    {
+      "usuarioSolicitanteId": 1,
+      "productoSolicitadoId": "CooGDMphFqk",
+      "productoOfrecidoId":1,
+      "estado": "ACEPTADA",
+      "creadoEn": "2026-09-28T18:29:32.249Z",
+      "actualizadoEn": "2026-09-28T18:53:12.288Z",
+      "id": "N6eIkfJHMiU"
     }
   ],
   "intercambios": [],
