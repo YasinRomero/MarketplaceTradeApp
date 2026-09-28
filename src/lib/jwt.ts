@@ -1,4 +1,4 @@
-import { SessionUsuario } from "@/schemas/auth.schema";
+import { UserSessionType } from "@/schemas/auth.schema";
 
 interface DemoTokenPayload {
 	sub: number | string;
@@ -25,7 +25,7 @@ const fromBase64Url = (value: string) => {
 };
 
 // Academic JWT-shaped token only; a future backend must issue a cryptographically signed token.
-export function createDemoToken(usuario: SessionUsuario): string {
+export function createDemoToken(usuario: UserSessionType): string {
 	const header = toBase64Url(JSON.stringify({ alg: "none", typ: "JWT" }));
 	const payload: DemoTokenPayload = {
 		sub: usuario.id,
