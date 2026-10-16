@@ -46,6 +46,7 @@ apiRouter.post("/categorias", requireAuth, requireRole("ADMINISTRADOR"), Catalog
 apiRouter.patch("/categorias/:id", requireAuth, requireRole("ADMINISTRADOR"), CatalogController.updateCategory);
 
 apiRouter.get("/usuarios", requireAuth, requireRole("ADMINISTRADOR"), CatalogController.listUsers);
+apiRouter.patch("/usuarios/:id", requireAuth, CatalogController.updateUser);
 apiRouter.patch("/usuarios/:id/estado", requireAuth, requireRole("ADMINISTRADOR"), CatalogController.updateUserStatus);
 
 apiRouter.get("/productos", ProductController.list);
