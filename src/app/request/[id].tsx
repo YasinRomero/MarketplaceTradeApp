@@ -6,15 +6,29 @@ import { ButtonOutline, ButtonRounded } from "@/components/ui/Button";
 import { Api } from "@/lib/api";
 import { useAuthStore } from "@/stores/auth.store";
 import { colors, radius, responsive, spacing, typography } from "@/theme";
+import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+
+interface RequestProductImage {
+	id: number;
+	url: string;
+	orden: number;
+}
 
 interface RequestProduct {
 	id: number;
 	usuarioId: number;
 	titulo: string;
 	descripcion: string;
+	imagenes?: RequestProductImage[];
+}
+
+interface RequestUser {
+	id: number;
+	nombres: string;
+	apellidos: string;
 }
 
 interface Exchange {
@@ -32,9 +46,66 @@ interface ExchangeRequest {
 	usuarioSolicitanteId: number;
 	estado: string;
 	creadoEn: string;
+	usuarioSolicitante?: RequestUser;
 	productoSolicitado: RequestProduct;
 	productoOfrecido: RequestProduct;
 	intercambio?: Exchange | null;
+}
+
+type StatusTone = "green" | "yellow" | "red" | "blue" | "purple";
+
+const statusConfig: Record<string, { label: string; tone: StatusTone }> = {
+	PENDIENTE: { label: "Pendiente", tone: "yellow" },
+	ACEPTADA: { label: "Aceptada", tone: "green" },
+	RECHAZADA: { label: "Rechazada", tone: "red" },
+	RETIRADA: { label: "Retirada", tone: "purple" },
+	ACTIVO: { label: "En coordinación", tone: "blue" },
+	FINALIZADO: { label: "Finalizado", tone: "green" },
+	CANCELADO: { label: "Cancelado", tone: "red" },
+};
+
+function formatDate(value: string) {
+	const date = new Date(value);
+	if (Number.isNaN(date.getTime())) return "Fecha no disponible";
+
+	return date.toLocaleDateString("es-PE", {
+		day: "2-digit",
+		month: "long",
+		year: "numeric",
+	});
+}
+
+function StatusPill({ status }: { status: string }) {
+	const config = statusConfig[status] ?? { label: status, tone: "blue" as StatusTone };
+	const palette = colors.card[config.tone];
+
+	return (
+		<View style={[styles.statusPill, { backgroundColor: palette.background }]}>
+			<View style={[styles.statusDot, { backgroundColor: palette.foreground }]} />
+			<Text style={[styles.statusText, { color: palette.foreground }]}>{config.label}</Text>
+		</View>
+	);
+}
+
+function ProductCard({ label, product }: { label: string; product: RequestProduct }) {
+	const imageUrl = product.imagenes?.[0]?.url;
+
+	return (
+		<View style={styles.productCard}>
+			{imageUrl ? (
+				<Image source={{ uri: imageUrl }} style={styles.productImage} contentFit="cover" transition={160} />
+			) : (
+				<View style={styles.productImageFallback}>
+					<Text style={styles.productImageFallbackText}>Sin imagen</Text>
+				</View>
+			)}
+			<View style={styles.productContent}>
+				<Text style={styles.productLabel}>{label}</Text>
+				<Text style={styles.productTitle}>{product.titulo}</Text>
+				<Text style={styles.productDescription} numberOfLines={4}>{product.descripcion}</Text>
+			</View>
+		</View>
+	);
 }
 
 export default function RequestDetailScreen() {
@@ -113,6 +184,10 @@ export default function RequestDetailScreen() {
 	const isRequester = request?.usuarioSolicitanteId === Number(currentUser.id);
 	const isOwner = request?.productoSolicitado.usuarioId === Number(currentUser.id);
 	const exchange = request?.intercambio ?? null;
+	const displayStatus = exchange?.estado ?? request?.estado ?? "PENDIENTE";
+	const requesterName = request?.usuarioSolicitante
+		? `${request.usuarioSolicitante.nombres} ${request.usuarioSolicitante.apellidos}`.trim()
+		: "Usuario solicitante";
 	const alreadyConfirmed = exchange
 		? (exchange.propietarioId === Number(currentUser.id) && exchange.confirmacionPropietario) ||
 			(exchange.solicitanteId === Number(currentUser.id) && exchange.confirmacionSolicitante)
@@ -123,50 +198,108 @@ export default function RequestDetailScreen() {
 			<Header />
 			<View style={[styles.section, isTabletDown && styles.mobileSection]}>
 				<View style={styles.container}>
-					<HeaderSections size="2xl" title={request ? `Solicitud #${request.id}` : "Detalle de solicitud"} description="Gestiona el estado del intercambio y coordina con la otra persona." />
+					<ButtonOutline size="small" style={styles.backButton} onPress={() => router.back()}>
+						← Volver a solicitudes
+					</ButtonOutline>
+
+					<HeaderSections
+						size="2xl"
+						title={request ? `Solicitud #${request.id}` : "Detalle de solicitud"}
+						description="Revisa qué productos forman parte de la propuesta y completa las acciones pendientes del intercambio."
+					/>
+
 					{isLoading && <Message title="Cargando solicitud" message="Estamos consultando la información." />}
 					{error && <Message title="No se pudo completar la acción" message={error} />}
 					{success && <Message title="Acción completada" message={success} />}
+
 					{!isLoading && request && (
-						<View style={styles.card}>
-							<View style={styles.headerRow}>
-								<Text style={styles.title}>{request.estado}</Text>
-								<Text style={styles.meta}>{new Date(request.creadoEn).toLocaleDateString()}</Text>
-							</View>
-							<View style={styles.productBox}>
-								<Text style={styles.label}>Producto solicitado</Text>
-								<Text style={styles.productTitle}>{request.productoSolicitado.titulo}</Text>
-								<Text style={styles.meta}>{request.productoSolicitado.descripcion}</Text>
-							</View>
-							<View style={styles.productBox}>
-								<Text style={styles.label}>Producto ofrecido</Text>
-								<Text style={styles.productTitle}>{request.productoOfrecido.titulo}</Text>
-								<Text style={styles.meta}>{request.productoOfrecido.descripcion}</Text>
+						<>
+							<View style={styles.overviewCard}>
+								<View style={styles.overviewHeader}>
+									<View style={styles.overviewHeaderText}>
+										<Text style={styles.eyebrow}>ESTADO DE LA SOLICITUD</Text>
+										<Text style={styles.overviewTitle}>
+											{isRequester ? "Tu propuesta de intercambio" : `Propuesta de ${requesterName}`}
+										</Text>
+										<Text style={styles.overviewMeta}>Creada el {formatDate(request.creadoEn)}</Text>
+									</View>
+									<StatusPill status={displayStatus} />
+								</View>
+
+								<View style={[styles.productsRow, isTabletDown && styles.mobileProductsRow]}>
+									<ProductCard label={isRequester ? "Producto que solicitas" : "Tu producto"} product={request.productoSolicitado} />
+									<View style={styles.swapCircle}>
+										<Text style={styles.swapCircleText}>⇄</Text>
+									</View>
+									<ProductCard label={isRequester ? "Producto que ofreces" : "Producto que ofrecen"} product={request.productoOfrecido} />
+								</View>
 							</View>
 
 							{request.estado === "PENDIENTE" && (
-								<View style={styles.actions}>
-									{isOwner && <ButtonRounded disabled={isSaving} onPress={() => void changeRequestStatus("ACEPTADA")}>Aceptar</ButtonRounded>}
-									{isOwner && <ButtonOutline disabled={isSaving} onPress={() => void changeRequestStatus("RECHAZADA")}>Rechazar</ButtonOutline>}
-									{isRequester && <ButtonOutline disabled={isSaving} onPress={() => void changeRequestStatus("RETIRADA")}>Retirar solicitud</ButtonOutline>}
+								<View style={styles.actionCard}>
+									<View style={styles.actionTextBlock}>
+										<Text style={styles.sectionTitle}>{isOwner ? "Esta propuesta requiere tu respuesta" : "Esperando respuesta"}</Text>
+										<Text style={styles.sectionDescription}>
+											{isOwner
+												? "Puedes aceptar la propuesta para habilitar la coordinación por chat o rechazarla si no deseas continuar."
+												: "El propietario todavía no ha respondido. Si ya no deseas continuar, puedes retirar la solicitud."}
+										</Text>
+									</View>
+									<View style={styles.actions}>
+										{isOwner && <ButtonRounded disabled={isSaving} onPress={() => void changeRequestStatus("ACEPTADA")}>Aceptar propuesta</ButtonRounded>}
+										{isOwner && <ButtonOutline disabled={isSaving} onPress={() => void changeRequestStatus("RECHAZADA")}>Rechazar</ButtonOutline>}
+										{isRequester && <ButtonOutline disabled={isSaving} onPress={() => void changeRequestStatus("RETIRADA")}>Retirar solicitud</ButtonOutline>}
+									</View>
 								</View>
 							)}
 
 							{exchange && (
-								<View style={styles.exchangeBox}>
-									<Text style={styles.productTitle}>{`Intercambio #${exchange.id} · ${exchange.estado}`}</Text>
-									<Text style={styles.meta}>{`Propietario confirmado: ${exchange.confirmacionPropietario ? "Sí" : "No"}`}</Text>
-									<Text style={styles.meta}>{`Solicitante confirmado: ${exchange.confirmacionSolicitante ? "Sí" : "No"}`}</Text>
-									<View style={styles.actions}>
-										{exchange.estado === "ACTIVO" && exchange.conversacion && (
-											<ButtonRounded onPress={() => router.push({ pathname: "/chat", params: { type: "solicitud", id: String(request.id) } })}>Abrir chat</ButtonRounded>
-										)}
-										{exchange.estado === "ACTIVO" && !alreadyConfirmed && <ButtonOutline disabled={isSaving} onPress={() => void exchangeAction("confirmar")}>Confirmar intercambio</ButtonOutline>}
-										{exchange.estado === "ACTIVO" && <ButtonOutline disabled={isSaving} onPress={() => void exchangeAction("cancelar")}>Cancelar intercambio</ButtonOutline>}
+								<View style={styles.exchangeCard}>
+									<View style={styles.exchangeHeader}>
+										<View style={styles.actionTextBlock}>
+											<Text style={styles.eyebrow}>INTERCAMBIO #{exchange.id}</Text>
+											<Text style={styles.sectionTitle}>Coordinación y entrega</Text>
+											<Text style={styles.sectionDescription}>
+												Ambas personas deben confirmar cuando la entrega se haya realizado correctamente.
+											</Text>
+										</View>
+										<StatusPill status={exchange.estado} />
 									</View>
+
+									<View style={styles.confirmationGrid}>
+										<View style={[styles.confirmationCard, exchange.confirmacionPropietario && styles.confirmationDone]}>
+											<Text style={styles.confirmationIcon}>{exchange.confirmacionPropietario ? "✓" : "1"}</Text>
+											<Text style={styles.confirmationTitle}>Propietario</Text>
+											<Text style={styles.confirmationText}>{exchange.confirmacionPropietario ? "Entrega confirmada" : "Confirmación pendiente"}</Text>
+										</View>
+										<View style={[styles.confirmationCard, exchange.confirmacionSolicitante && styles.confirmationDone]}>
+											<Text style={styles.confirmationIcon}>{exchange.confirmacionSolicitante ? "✓" : "2"}</Text>
+											<Text style={styles.confirmationTitle}>Solicitante</Text>
+											<Text style={styles.confirmationText}>{exchange.confirmacionSolicitante ? "Entrega confirmada" : "Confirmación pendiente"}</Text>
+										</View>
+									</View>
+
+									{exchange.estado === "ACTIVO" && (
+										<View style={styles.actions}>
+											{exchange.conversacion && (
+												<ButtonRounded onPress={() => router.push({ pathname: "/chat", params: { type: "solicitud", id: String(request.id) } })}>
+													Abrir chat
+												</ButtonRounded>
+											)}
+											{!alreadyConfirmed && <ButtonOutline disabled={isSaving} onPress={() => void exchangeAction("confirmar")}>Confirmar entrega</ButtonOutline>}
+											<ButtonOutline disabled={isSaving} onPress={() => void exchangeAction("cancelar")}>Cancelar intercambio</ButtonOutline>
+										</View>
+									)}
+
+									{exchange.estado === "FINALIZADO" && (
+										<View style={styles.finalMessage}>
+											<Text style={styles.finalMessageTitle}>Intercambio completado</Text>
+											<Text style={styles.finalMessageText}>Las dos partes confirmaron la entrega. Este intercambio quedó finalizado.</Text>
+										</View>
+									)}
 								</View>
 							)}
-						</View>
+						</>
 					)}
 				</View>
 			</View>
@@ -180,14 +313,43 @@ const styles = StyleSheet.create({
 	contentContainer: { flexGrow: 1 },
 	section: { width: "100%", padding: spacing["2xl"], backgroundColor: colors.background.page },
 	mobileSection: { padding: spacing.lg },
-	container: { width: "100%", maxWidth: 900, alignSelf: "center", gap: spacing.lg },
-	card: { width: "100%", padding: spacing.xl, gap: spacing.lg, backgroundColor: colors.background.surface, borderWidth: 1, borderColor: colors.border.default, borderRadius: radius.xl },
-	headerRow: { flexDirection: "row", justifyContent: "space-between", gap: spacing.md },
-	title: { fontFamily: typography.family, fontSize: typography.size.lg, fontWeight: typography.weight.bold, color: colors.action.primary },
-	productBox: { gap: spacing.xs, padding: spacing.md, backgroundColor: colors.background.subtle, borderRadius: radius.lg },
-	exchangeBox: { gap: spacing.sm, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: colors.border.default },
-	label: { fontFamily: typography.family, fontSize: typography.size.xs, fontWeight: typography.weight.semibold, color: colors.text.secondary },
+	container: { width: "100%", maxWidth: 980, alignSelf: "center", gap: spacing.lg },
+	backButton: { alignSelf: "flex-start" },
+	overviewCard: { width: "100%", padding: spacing.xl, gap: spacing.xl, backgroundColor: colors.background.surface, borderWidth: 1, borderColor: colors.border.default, borderRadius: radius.xl },
+	overviewHeader: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: spacing.md },
+	overviewHeaderText: { flex: 1, gap: spacing.xs },
+	eyebrow: { fontFamily: typography.family, fontSize: typography.size.xs, fontWeight: typography.weight.bold, letterSpacing: 0.8, color: colors.text.muted },
+	overviewTitle: { fontFamily: typography.family, fontSize: typography.size.lg, fontWeight: typography.weight.bold, color: colors.text.primary },
+	overviewMeta: { fontFamily: typography.family, fontSize: typography.size.sm, color: colors.text.secondary },
+	statusPill: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 7, paddingHorizontal: 11, borderRadius: radius.full },
+	statusDot: { width: 7, height: 7, borderRadius: radius.full },
+	statusText: { fontFamily: typography.family, fontSize: typography.size.xs, fontWeight: typography.weight.bold },
+	productsRow: { width: "100%", flexDirection: "row", alignItems: "center", gap: spacing.md },
+	mobileProductsRow: { alignItems: "stretch" },
+	productCard: { flex: 1, minWidth: 0, overflow: "hidden", backgroundColor: colors.background.subtle, borderWidth: 1, borderColor: colors.border.default, borderRadius: radius.xl },
+	productImage: { width: "100%", height: 190, backgroundColor: colors.background.subtle },
+	productImageFallback: { width: "100%", height: 190, alignItems: "center", justifyContent: "center", backgroundColor: colors.background.subtle },
+	productImageFallbackText: { fontFamily: typography.family, fontSize: typography.size.sm, color: colors.text.muted },
+	productContent: { padding: spacing.lg, gap: spacing.sm },
+	productLabel: { fontFamily: typography.family, fontSize: typography.size.xs, fontWeight: typography.weight.bold, textTransform: "uppercase", letterSpacing: 0.6, color: colors.action.primary },
 	productTitle: { fontFamily: typography.family, fontSize: typography.size.md, fontWeight: typography.weight.bold, color: colors.text.primary },
-	meta: { fontFamily: typography.family, fontSize: typography.size.sm, color: colors.text.secondary },
+	productDescription: { fontFamily: typography.family, fontSize: typography.size.sm, lineHeight: 20, color: colors.text.secondary },
+	swapCircle: { width: 42, height: 42, alignItems: "center", justifyContent: "center", borderRadius: radius.full, backgroundColor: colors.action.primary },
+	swapCircleText: { fontFamily: typography.family, fontSize: typography.size.lg, fontWeight: typography.weight.bold, color: colors.action.primaryForeground },
+	actionCard: { width: "100%", padding: spacing.xl, gap: spacing.lg, backgroundColor: colors.background.surface, borderWidth: 1, borderColor: colors.border.default, borderRadius: radius.xl },
+	actionTextBlock: { flex: 1, gap: spacing.xs },
+	sectionTitle: { fontFamily: typography.family, fontSize: typography.size.md, fontWeight: typography.weight.bold, color: colors.text.primary },
+	sectionDescription: { fontFamily: typography.family, fontSize: typography.size.sm, lineHeight: 20, color: colors.text.secondary },
 	actions: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+	exchangeCard: { width: "100%", padding: spacing.xl, gap: spacing.lg, backgroundColor: colors.background.surface, borderWidth: 1, borderColor: colors.border.default, borderRadius: radius.xl },
+	exchangeHeader: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: spacing.md },
+	confirmationGrid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
+	confirmationCard: { flex: 1, flexBasis: 220, padding: spacing.lg, gap: spacing.xs, backgroundColor: colors.background.subtle, borderWidth: 1, borderColor: colors.border.default, borderRadius: radius.lg },
+	confirmationDone: { backgroundColor: colors.card.green.background, borderColor: colors.card.green.foreground },
+	confirmationIcon: { width: 30, height: 30, textAlign: "center", textAlignVertical: "center", borderRadius: radius.full, overflow: "hidden", backgroundColor: colors.background.surface, fontFamily: typography.family, fontSize: typography.size.sm, fontWeight: typography.weight.bold, color: colors.text.primary },
+	confirmationTitle: { fontFamily: typography.family, fontSize: typography.size.sm, fontWeight: typography.weight.bold, color: colors.text.primary },
+	confirmationText: { fontFamily: typography.family, fontSize: typography.size.xs, color: colors.text.secondary },
+	finalMessage: { padding: spacing.lg, gap: spacing.xs, backgroundColor: colors.card.green.background, borderRadius: radius.lg },
+	finalMessageTitle: { fontFamily: typography.family, fontSize: typography.size.sm, fontWeight: typography.weight.bold, color: colors.card.green.foreground },
+	finalMessageText: { fontFamily: typography.family, fontSize: typography.size.sm, lineHeight: 20, color: colors.text.secondary },
 });
