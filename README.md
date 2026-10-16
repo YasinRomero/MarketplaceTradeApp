@@ -1,151 +1,186 @@
-# MarketplaceNative
+# INTIDO Marketplace
 
-Aplicacion movil para la venta e intercambio de productos entre miembros de una institucion educativa. Es un proyecto academico y de portafolio orientado a demostrar flujos de publicacion, intercambio seguro, moderacion y auditoria.
+INTIDO es un marketplace institucional para intercambio no monetario de productos entre miembros de la comunidad UTP. El proyecto está desarrollado con Expo/React Native en el frontend y Express.js + PostgreSQL en el backend.
 
-**[Proyecto en desarrollo]**
-La interfaz inicial esta en construccion, el backend, la base de datos, la autenticacion y la integracion de pagos aun no estan implementados.
+## Funcionalidades principales
 
-## Alcance
+- Registro e inicio de sesión con correo institucional `@utp.edu.pe`.
+- Autenticación JWT y autorización por rol.
+- Marketplace con filtros por sede, categoría y texto.
+- Publicación, edición y ocultamiento de productos.
+- Solicitudes de intercambio entre dos productos.
+- Aceptación, rechazo y retiro de solicitudes.
+- Cancelación y doble confirmación de intercambios.
+- Chat privado en tiempo real mediante WebSockets con Socket.IO.
+- Administración de categorías, sedes y usuarios.
+- Monitoreo del backend y dos métricas mensuales de series de tiempo.
+- Variables preparadas para Cloudflare R2 sin integración activa en esta entrega.
 
-La plataforma permite que usuarios institucionales publiquen productos para venta, intercambio o ambas modalidades. En los intercambios, un ofertante puede proponer uno de sus productos y agregar un monto de diferencia cuando su valor referencial sea menor. La negociacion ocurre mediante un chat privado asociado a cada solicitud.
+## Arquitectura
 
-## Estado actual
-
-Implementado en el cliente:
-
-- Aplicacion Expo con React Native, TypeScript y Expo Router.
-- Rutas iniciales para autenticacion, marketplace, detalle de producto y publicacion.
-- Sistema basico de tema, tipografia Plus Jakarta Sans y componentes reutilizables de interfaz.
-- Configuracion para Android, iOS y web.
-
-Pendiente de implementacion:
-
-- API, logica de dominio, base de datos y almacenamiento de archivos.
-- Autenticacion con Microsoft y validacion de dominio institucional.
-- Persistencia de productos, solicitudes, chats, transacciones y auditoria.
-- Captura de evidencia multimedia, notificaciones, moderacion y proveedor de pagos.
-
-## Tecnologias actuales
-
-| Capa                   | Tecnologia                                            |
-| ---------------------- | ----------------------------------------------------- |
-| Cliente movil y web    | Expo SDK 57, React Native 0.86 y React 19             |
-| Navegacion             | Expo Router con rutas basadas en archivos             |
-| Lenguaje               | TypeScript con modo estricto                          |
-| Estilos                | Componentes React Native y tema propio en `src/theme` |
-| Base de datos objetivo | PostgreSQL                                            |
-
-## Arquitectura objetivo
-
-La solucion se plantea como una arquitectura cliente-servidor. La aplicacion nunca debe conectarse directamente a PostgreSQL ni a un proveedor de pagos.
-
-```mermaid
-flowchart TD
-    A["Aplicación Expo<br/>(Android, iOS, Web)"]
-    B["API / Capa de aplicación"]
-    C["PostgreSQL"]
-    D["Proveedor OAuth Microsoft"]
-    E["Servicio de archivos multimedia"]
-    F["Proveedor de pagos externo"]
-
-    A --> B
-
-    B --> C
-    B --> D
-    B --> E
-    B --> F
+```text
+Expo / React Native
+        |
+        | HTTP + JWT / WebSocket
+        v
+Express.js API
+        |
+        v
+Prisma ORM
+        |
+        v
+PostgreSQL
 ```
 
-Responsabilidades por capa:
+El frontend y el backend se ejecutan como aplicaciones independientes. El backend está organizado con arquitectura MVC: rutas, controladores y modelos separados por responsabilidad. La vista corresponde al cliente Expo.
 
-- Cliente: presenta la interfaz, captura o selecciona multimedia segun la modalidad, consume la API y muestra el estado de las operaciones.
-- API: aplica autenticacion, autorizacion por rol, reglas de negocio, transiciones de estado, coordinacion con servicios externos y registro de auditoria.
-- PostgreSQL: conserva datos relacionales y el historial necesario para trazabilidad. Se emplean nombres en espanol y PascalCase.
-- Almacenamiento multimedia: conserva fotografias y videos; la base de datos guarda sus metadatos, propietario, tipo, finalidad y referencia de almacenamiento.
-- Proveedor de pagos: administra dinero real y comunica el resultado de las operaciones a la API mediante una integracion autenticada.
+## Estructura
 
-## Estructura del cliente
+```text
+backend/
+  prisma/
+    schema.prisma
+    seed.js
+  src/
+    config/
+    controllers/
+    middlewares/
+    models/
+    routes/
+    sockets/
+    utils/
+    app.js
+    server.js
 
-```txt
 src/
-  app/                 Rutas de Expo Router y pantallas
+  app/
   components/
-    common/            Componentes visuales reutilizables de secciones
-    sections/          Secciones de pantallas por caso de uso
-    ui/                Componentes visuales reutilizables
-  theme/               Colores, espaciado, tipografia y primitivas
-  global.css           Estilos globales para web
-assets/                Fuentes y imagenes de la aplicacion
+  hooks/
+  lib/
+  schemas/
+  stores/
+  theme/
 ```
 
-Las rutas actuales viven en `src/app`. El alias `@/` resuelve hacia `src/`, definido en `tsconfig.json`.
+## Configuración del backend
 
-## Dominio funcional
+Copia las variables de entorno y completa la conexión PostgreSQL:
 
-### Usuarios y acceso
+```bash
+cd backend
+cp .env.example .env
+npm install
+npm run prisma:generate
+npm run prisma:migrate -- --name init
+npm run prisma:seed
+npm run dev
+```
 
-Existen tres roles: `Administrador`, `Moderador` y `Usuario`.
+Variables principales:
 
-- La autenticacion se realizara con Microsoft OAuth.
-- Solo se permitiran cuentas institucionales autorizadas, por ejemplo, correos con el dominio `@utp.edu.pe`.
-- Cada usuario se asocia a una `Sede` institucional.
-- La `SedeId` tambien se guarda en el producto para poder mostrar la sede de una publicacion sin requerir que el visitante inicie sesion.
-- Administradores y moderadores operan desde el frontend; el acceso directo a la base de datos queda restringido a los propietarios del sistema.
+```env
+NODE_ENV=development
+PORT=3001
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/intido
+JWT_SECRET=replace-with-a-long-random-secret
+JWT_EXPIRES_IN=8h
+CORS_ORIGINS=http://localhost:8081,http://localhost:19006,http://localhost:3000
 
-### Catalogo y publicaciones
+R2_ACCOUNT_ID=
+R2_ACCESS_KEY_ID=
+R2_SECRET_ACCESS_KEY=
+R2_BUCKET_NAME=
+R2_PUBLIC_BASE_URL=
+```
 
-- Las `Categoria` agrupan `Subcategoria`.
-- Un `Producto` pertenece a un usuario, categoria, subcategoria y sede.
-- Las modalidades son `Venta`, `Intercambio` y `Ambas`.
-- Los atributos variables se modelan por categoria o subcategoria para evitar columnas especificas por cada tipo de producto.
-- Los archivos multimedia se relacionan con el producto y deben registrar tipo, orden, origen y proposito.
+Las variables de R2 están declaradas para la integración posterior. El backend de esta entrega no crea ningún cliente ni conexión con Cloudflare R2.
 
-Reglas de evidencia:
+## Configuración del frontend
 
-- Para productos de modalidad `Intercambio` o `Ambas`, las fotografias y al menos un video deben capturarse desde la aplicacion y registrarse como evidencia previa.
-- Para productos de modalidad `Venta`, las fotografias pueden capturarse desde la aplicacion o seleccionarse desde la galeria.
-- La evidencia previa debe permanecer vinculada a la publicacion para que pueda ser consultada durante una disputa.
-
-### Solicitudes, chat y transacciones
-
-Una `SolicitudIntercambio` relaciona el producto publicado, el producto ofrecido y un monto adicional opcional. Cada solicitud tiene su propio chat privado entre el publicador y el ofertante.
-
-Flujo principal:
-
-1. El usuario A publica un producto con valor referencial y modalidad `Intercambio` o `Ambas`.
-2. El usuario B ofrece otro producto y, si corresponde, un monto adicional.
-3. La solicitud habilita un chat privado para negociar.
-4. El usuario A puede recibir multiples solicitudes y aceptar solo una.
-5. Al aceptar, ambos productos se reservan, las otras solicitudes se rechazan y sus chats pasan a solo lectura.
-6. Se crea una `Transaccion` y se solicitan las retenciones necesarias al proveedor externo.
-7. El chat de la transaccion permite coordinar fecha, hora y una sede institucional registrada para el encuentro.
-8. Tras el intercambio presencial, ambas partes confirman su conformidad.
-9. Con ambas confirmaciones se solicita la liberacion de fondos. Si no hay respuesta ni reclamos durante 24 horas, se ejecuta la liberacion automatica.
-
-### Cancelaciones y disputas
-
-- El ofertante puede cancelar una solicitud mientras este pendiente.
-- Una transaccion puede cancelarse antes de marcar el intercambio como realizado.
-- Al cancelar, los productos reservados vuelven a estar activos.
-- Si hay fondos retenidos, la transaccion solo se considera cancelada cuando el proveedor confirma la anulacion o el reembolso.
-- Despues de marcar el intercambio como realizado, los incidentes se gestionan mediante una `Disputa`, no mediante cancelacion normal.
-- Un moderador evalua la evidencia previa y la evidencia aportada durante la disputa para decidir liberaciones, devoluciones de dinero y, cuando aplique, devoluciones de productos.
-
-## Ejecucion local
-
-Requisitos: Node.js LTS y npm.
+Desde la raíz:
 
 ```bash
 npm install
 npm start
 ```
 
-Comandos disponibles:
+El cliente obtiene el host local de Expo para apuntar al backend en el puerto `3001`. En Android Emulator usa `10.0.2.2:3001` como respaldo.
+
+Comandos útiles:
 
 ```bash
+npm run server
 npm run android
 npm run ios
 npm run web
+npm run lint
 ```
 
-La aplicacion puede abrirse en un emulador Android, simulador iOS, navegador web o entorno compatible con Expo durante el desarrollo.
+`npm run server` inicia el backend de Express. El antiguo JSON Server queda disponible únicamente como `npm run server:mock` para referencia del prototipo anterior.
+
+## Cuentas de demostración
+
+Después de ejecutar el seed, todas usan la contraseña `Demo1234`:
+
+```text
+ana@utp.edu.pe
+luis@utp.edu.pe
+admin@utp.edu.pe
+```
+
+`admin@utp.edu.pe` tiene rol `ADMINISTRADOR`.
+
+## Endpoints principales
+
+```text
+POST   /api/auth/register
+POST   /api/auth/login
+GET    /api/auth/me
+PATCH  /api/auth/me
+
+GET    /api/productos
+GET    /api/productos/:id
+POST   /api/productos
+PUT    /api/productos/:id
+PATCH  /api/productos/:id/ocultar
+
+GET    /api/solicitudes
+GET    /api/solicitudes/:id
+POST   /api/solicitudes
+PATCH  /api/solicitudes/:id/estado
+
+PATCH  /api/intercambios/:id/cancelar
+PATCH  /api/intercambios/:id/confirmar
+
+GET    /api/conversaciones/:id
+GET    /api/health
+GET    /api/metricas/publicaciones
+GET    /api/metricas/intercambios-finalizados
+```
+
+## Chat en tiempo real
+
+El socket usa el mismo JWT de la API mediante `auth.token`.
+
+```text
+chat:join
+chat:send
+chat:message
+```
+
+La conversación se crea automáticamente cuando una solicitud de intercambio es aceptada.
+
+## Monitoreo y métricas
+
+`GET /api/health` expone estado de la API, conexión a PostgreSQL, uptime y memoria utilizada.
+
+Las métricas de series de tiempo son:
+
+- Publicaciones creadas por mes.
+- Intercambios finalizados por mes.
+
+La interfaz administrativa está disponible en `/admin/metrics`.
+
+## Nota sobre el prototipo anterior
+
+`db.json` permanece en el repositorio únicamente como referencia histórica del frontend inicial. El flujo nuevo utiliza PostgreSQL a través de la API de Express y ya no debe depender de JSON Server.
