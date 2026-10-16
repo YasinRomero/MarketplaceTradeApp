@@ -6,7 +6,7 @@ const requestInclude = {
   },
   productoSolicitado: { include: { imagenes: { orderBy: { orden: "asc" } } } },
   productoOfrecido: { include: { imagenes: { orderBy: { orden: "asc" } } } },
-  intercambio: true
+  intercambio: { include: { conversacion: true } }
 };
 
 export const ExchangeModel = {
@@ -31,10 +31,7 @@ export const ExchangeModel = {
   },
 
   createRequest(data) {
-    return prisma.solicitudIntercambio.create({
-      data,
-      include: requestInclude
-    });
+    return prisma.solicitudIntercambio.create({ data, include: requestInclude });
   },
 
   updateRequestStatus(id, estado) {
@@ -47,18 +44,10 @@ export const ExchangeModel = {
 
   acceptRequest(request) {
     return prisma.$transaction(async (tx) => {
-      const requestedProduct = await tx.producto.findUnique({
-        where: { id: request.productoSolicitadoId }
-      });
-      const offeredProduct = await tx.producto.findUnique({
-        where: { id: request.productoOfrecidoId }
-      });
+      const requestedProduct = await tx.producto.findUnique({ where: { id: request.productoSolicitadoId } });
+      const offeredProduct = await tx.producto.findUnique({ where: { id: request.productoOfrecidoId } });
 
-      await tx.solicitudIntercambio.update({
-        where: { id: request.id },
-        data: { estado: "ACEPTADA" }
-      });
-
+      await tx.solicitudIntercambio.update({ where: { id: request.id }, data: { estado: "ACEPTADA" } });
       await tx.producto.updateMany({
         where: { id: { in: [requestedProduct.id, offeredProduct.id] } },
         data: { estado: "RESERVADO" }
@@ -74,10 +63,7 @@ export const ExchangeModel = {
         }
       });
 
-      const conversation = await tx.conversacion.create({
-        data: { intercambioId: exchange.id }
-      });
-
+      const conversation = await tx.conversacion.create({ data: { intercambioId: exchange.id } });
       return { exchange, conversation };
     });
   },
@@ -92,10 +78,7 @@ export const ExchangeModel = {
   getExchange(id) {
     return prisma.intercambio.findUnique({
       where: { id },
-      include: {
-        solicitudIntercambio: true,
-        conversacion: true
-      }
+      include: { solicitudIntercambio: true, conversacion: true }
     });
   },
 
@@ -108,10 +91,7 @@ export const ExchangeModel = {
 
       const updated = await tx.intercambio.update({
         where: { id },
-        data: {
-          estado: "CANCELADO",
-          canceladoEn: new Date()
-        }
+        data: { estado: "CANCELADO", canceladoEn: new Date() }
       });
 
       await tx.producto.updateMany({
@@ -141,10 +121,7 @@ export const ExchangeModel = {
         ? { confirmacionPropietario: true, confirmadoPropietarioEn: new Date() }
         : { confirmacionSolicitante: true, confirmadoSolicitanteEn: new Date() };
 
-      const updated = await tx.intercambio.update({
-        where: { id },
-        data
-      });
+      const updated = await tx.intercambio.update({ where: { id }, data });
 
       if (updated.confirmacionPropietario && updated.confirmacionSolicitante) {
         const finalExchange = await tx.intercambio.update({
