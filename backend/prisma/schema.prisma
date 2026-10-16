@@ -1,0 +1,151 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Sede {
+  id                         Int           @id @default(autoincrement())
+  nombre                     String        @unique
+  direccion                  String?
+  estaActivo                 Boolean       @default(true)
+  creadoEn                   DateTime      @default(now())
+  actualizadoEn              DateTime      @updatedAt
+  usuarios                   Usuario[]
+  productos                  Producto[]
+  intercambiosPropietario    Intercambio[] @relation("SedePropietario")
+  intercambiosSolicitante    Intercambio[] @relation("SedeSolicitante")
+}
+
+model Usuario {
+  id                        Int                    @id @default(autoincrement())
+  sedeId                    Int
+  nombres                   String
+  apellidos                 String
+  correo                    String                 @unique
+  contrasenaHash            String
+  rol                       String                 @default("USUARIO")
+  estaActivo                Boolean                @default(true)
+  creadoEn                  DateTime               @default(now())
+  actualizadoEn             DateTime               @updatedAt
+  sede                      Sede                   @relation(fields: [sedeId], references: [id])
+  productos                 Producto[]
+  solicitudes               SolicitudIntercambio[] @relation("Solicitante")
+  intercambiosPropietario   Intercambio[]          @relation("Propietario")
+  intercambiosSolicitante   Intercambio[]          @relation("SolicitanteIntercambio")
+  mensajes                  Mensaje[]
+}
+
+model Categoria {
+  id             Int        @id @default(autoincrement())
+  nombre         String     @unique
+  descripcion    String?
+  estaActivo     Boolean    @default(true)
+  creadoEn       DateTime   @default(now())
+  actualizadoEn  DateTime   @updatedAt
+  productos      Producto[]
+}
+
+model Producto {
+  id             Int                    @id @default(autoincrement())
+  usuarioId      Int
+  categoriaId    Int
+  sedeId         Int
+  titulo         String
+  descripcion    String
+  estado         String                 @default("DISPONIBLE")
+  estaVisible    Boolean                @default(true)
+  creadoEn       DateTime               @default(now())
+  actualizadoEn  DateTime               @updatedAt
+  usuario        Usuario                @relation(fields: [usuarioId], references: [id])
+  categoria      Categoria              @relation(fields: [categoriaId], references: [id])
+  sede           Sede                   @relation(fields: [sedeId], references: [id])
+  atributos      ProductoAtributo[]
+  imagenes       ProductoImagen[]
+  solicitadoEn   SolicitudIntercambio[] @relation("ProductoSolicitado")
+  ofrecidoEn     SolicitudIntercambio[] @relation("ProductoOfrecido")
+
+  @@index([usuarioId])
+  @@index([categoriaId])
+  @@index([sedeId])
+  @@index([estado, estaVisible])
+}
+
+model ProductoAtributo {
+  id          Int      @id @default(autoincrement())
+  productoId  Int
+  nombre      String
+  valor       String
+  creadoEn    DateTime @default(now())
+  producto    Producto @relation(fields: [productoId], references: [id], onDelete: Cascade)
+}
+
+model ProductoImagen {
+  id          Int      @id @default(autoincrement())
+  productoId  Int
+  url         String
+  orden       Int      @default(1)
+  creadoEn    DateTime @default(now())
+  producto    Producto @relation(fields: [productoId], references: [id], onDelete: Cascade)
+}
+
+model SolicitudIntercambio {
+  id                    Int          @id @default(autoincrement())
+  usuarioSolicitanteId  Int
+  productoSolicitadoId  Int
+  productoOfrecidoId    Int
+  estado                String       @default("PENDIENTE")
+  creadoEn              DateTime     @default(now())
+  actualizadoEn         DateTime     @updatedAt
+  usuarioSolicitante    Usuario      @relation("Solicitante", fields: [usuarioSolicitanteId], references: [id])
+  productoSolicitado    Producto     @relation("ProductoSolicitado", fields: [productoSolicitadoId], references: [id])
+  productoOfrecido      Producto     @relation("ProductoOfrecido", fields: [productoOfrecidoId], references: [id])
+  intercambio           Intercambio?
+}
+
+model Intercambio {
+  id                       Int                 @id @default(autoincrement())
+  solicitudIntercambioId   Int                 @unique
+  propietarioId            Int
+  solicitanteId            Int
+  sedePropietarioId        Int
+  sedeSolicitanteId        Int
+  estado                   String              @default("ACTIVO")
+  confirmacionPropietario  Boolean             @default(false)
+  confirmacionSolicitante  Boolean             @default(false)
+  confirmadoPropietarioEn  DateTime?
+  confirmadoSolicitanteEn  DateTime?
+  finalizadoEn             DateTime?
+  canceladoEn              DateTime?
+  creadoEn                 DateTime            @default(now())
+  actualizadoEn            DateTime            @updatedAt
+  solicitudIntercambio     SolicitudIntercambio @relation(fields: [solicitudIntercambioId], references: [id])
+  propietario              Usuario             @relation("Propietario", fields: [propietarioId], references: [id])
+  solicitante              Usuario             @relation("SolicitanteIntercambio", fields: [solicitanteId], references: [id])
+  sedePropietario          Sede                @relation("SedePropietario", fields: [sedePropietarioId], references: [id])
+  sedeSolicitante          Sede                @relation("SedeSolicitante", fields: [sedeSolicitanteId], references: [id])
+  conversacion             Conversacion?
+}
+
+model Conversacion {
+  id             Int          @id @default(autoincrement())
+  intercambioId  Int          @unique
+  creadoEn       DateTime     @default(now())
+  intercambio    Intercambio  @relation(fields: [intercambioId], references: [id])
+  mensajes       Mensaje[]
+}
+
+model Mensaje {
+  id              Int          @id @default(autoincrement())
+  conversacionId  Int
+  autorId         Int
+  contenido       String
+  creadoEn        DateTime     @default(now())
+  conversacion    Conversacion @relation(fields: [conversacionId], references: [id], onDelete: Cascade)
+  autor           Usuario      @relation(fields: [autorId], references: [id])
+
+  @@index([conversacionId, creadoEn])
+}
