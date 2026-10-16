@@ -198,7 +198,7 @@ export default function RequestDetailScreen() {
 			<Header />
 			<View style={[styles.section, isTabletDown && styles.mobileSection]}>
 				<View style={styles.container}>
-					<ButtonOutline size="small" style={styles.backButton} onPress={() => router.back()}>
+					<ButtonOutline size="compact" style={styles.backButton} onPress={() => router.back()}>
 						← Volver a solicitudes
 					</ButtonOutline>
 
@@ -215,7 +215,7 @@ export default function RequestDetailScreen() {
 					{!isLoading && request && (
 						<>
 							<View style={styles.overviewCard}>
-								<View style={styles.overviewHeader}>
+								<View style={[styles.overviewHeader, isTabletDown && styles.mobileHeader]}>
 									<View style={styles.overviewHeaderText}>
 										<Text style={styles.eyebrow}>ESTADO DE LA SOLICITUD</Text>
 										<Text style={styles.overviewTitle}>
@@ -255,7 +255,7 @@ export default function RequestDetailScreen() {
 
 							{exchange && (
 								<View style={styles.exchangeCard}>
-									<View style={styles.exchangeHeader}>
+									<View style={[styles.exchangeHeader, isTabletDown && styles.mobileHeader]}>
 										<View style={styles.actionTextBlock}>
 											<Text style={styles.eyebrow}>INTERCAMBIO #{exchange.id}</Text>
 											<Text style={styles.sectionTitle}>Coordinación y entrega</Text>
@@ -317,16 +317,17 @@ const styles = StyleSheet.create({
 	backButton: { alignSelf: "flex-start" },
 	overviewCard: { width: "100%", padding: spacing.xl, gap: spacing.xl, backgroundColor: colors.background.surface, borderWidth: 1, borderColor: colors.border.default, borderRadius: radius.xl },
 	overviewHeader: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: spacing.md },
+	mobileHeader: { flexDirection: "column", alignItems: "stretch" },
 	overviewHeaderText: { flex: 1, gap: spacing.xs },
 	eyebrow: { fontFamily: typography.family, fontSize: typography.size.xs, fontWeight: typography.weight.bold, letterSpacing: 0.8, color: colors.text.muted },
 	overviewTitle: { fontFamily: typography.family, fontSize: typography.size.lg, fontWeight: typography.weight.bold, color: colors.text.primary },
 	overviewMeta: { fontFamily: typography.family, fontSize: typography.size.sm, color: colors.text.secondary },
-	statusPill: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 7, paddingHorizontal: 11, borderRadius: radius.full },
+	statusPill: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 7, paddingHorizontal: 11, borderRadius: radius.full, alignSelf: "flex-start" },
 	statusDot: { width: 7, height: 7, borderRadius: radius.full },
 	statusText: { fontFamily: typography.family, fontSize: typography.size.xs, fontWeight: typography.weight.bold },
 	productsRow: { width: "100%", flexDirection: "row", alignItems: "center", gap: spacing.md },
-	mobileProductsRow: { alignItems: "stretch" },
-	productCard: { flex: 1, minWidth: 0, overflow: "hidden", backgroundColor: colors.background.subtle, borderWidth: 1, borderColor: colors.border.default, borderRadius: radius.xl },
+	mobileProductsRow: { flexDirection: "column", alignItems: "stretch" },
+	productCard: { flex: 1, width: "100%", minWidth: 0, overflow: "hidden", backgroundColor: colors.background.subtle, borderWidth: 1, borderColor: colors.border.default, borderRadius: radius.xl },
 	productImage: { width: "100%", height: 190, backgroundColor: colors.background.subtle },
 	productImageFallback: { width: "100%", height: 190, alignItems: "center", justifyContent: "center", backgroundColor: colors.background.subtle },
 	productImageFallbackText: { fontFamily: typography.family, fontSize: typography.size.sm, color: colors.text.muted },
@@ -334,7 +335,7 @@ const styles = StyleSheet.create({
 	productLabel: { fontFamily: typography.family, fontSize: typography.size.xs, fontWeight: typography.weight.bold, textTransform: "uppercase", letterSpacing: 0.6, color: colors.action.primary },
 	productTitle: { fontFamily: typography.family, fontSize: typography.size.md, fontWeight: typography.weight.bold, color: colors.text.primary },
 	productDescription: { fontFamily: typography.family, fontSize: typography.size.sm, lineHeight: 20, color: colors.text.secondary },
-	swapCircle: { width: 42, height: 42, alignItems: "center", justifyContent: "center", borderRadius: radius.full, backgroundColor: colors.action.primary },
+	swapCircle: { width: 42, height: 42, alignItems: "center", justifyContent: "center", borderRadius: radius.full, backgroundColor: colors.action.primary, alignSelf: "center" },
 	swapCircleText: { fontFamily: typography.family, fontSize: typography.size.lg, fontWeight: typography.weight.bold, color: colors.action.primaryForeground },
 	actionCard: { width: "100%", padding: spacing.xl, gap: spacing.lg, backgroundColor: colors.background.surface, borderWidth: 1, borderColor: colors.border.default, borderRadius: radius.xl },
 	actionTextBlock: { flex: 1, gap: spacing.xs },
