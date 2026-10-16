@@ -1,0 +1,122 @@
+import { z } from "zod";
+import { ExchangeModel } from "../models/exchange.model.js";
+import { ProductModel } from "../models/product.model.js";
+import { HttpError } from "../utils/http-error.js";
+
+const idSchema = z.coerce.number().int().positive();
+const requestSchema = z.object({
+  productoSolicitadoId: z.coerce.number().int().positive(),
+  productoOfrecidoId: z.coerce.number().int().positive()
+});
+const statusSchema = z.object({ estado: z.enum(["ACEPTADA", "RECHAZADA", "RETIRADA"]) });
+
+export const ExchangeController = {
+  async listMine(req, res, next) {
+    try {
+      res.json(await ExchangeModel.listRequestsByUser(req.auth.userId));
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async getRequest(req, res, next) {
+    try {
+      const request = await ExchangeModel.getRequest(idSchema.parse(req.params.id));
+      if (!request) throw new HttpError(404, "Solicitud no encontrada.");
+
+      const isRequester = request.usuarioSolicitanteId === req.auth.userId;
+      const isOwner = request.productoSolicitado.usuarioId === req.auth.userId;
+      if (!isRequester && !isOwner) throw new HttpError(403, "No puedes consultar esta solicitud.");
+
+      res.json(request);
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async createRequest(req, res, next) {
+    try {
+      const data = requestSchema.parse(req.body);
+      const [requestedProduct, offeredProduct] = await Promise.all([
+        ProductModel.get(data.productoSolicitadoId),
+        ProductModel.get(data.productoOfrecidoId)
+      ]);
+
+      if (!requestedProduct || !offeredProduct) throw new HttpError(404, "Uno de los productos no existe.");
+      if (requestedProduct.usuarioId === req.auth.userId) throw new HttpError(400, "No puedes solicitar tu propio producto.");
+      if (offeredProduct.usuarioId !== req.auth.userId) throw new HttpError(403, "El producto ofrecido no te pertenece.");
+      if (requestedProduct.estado !== "DISPONIBLE" || offeredProduct.estado !== "DISPONIBLE") {
+        throw new HttpError(409, "Ambos productos deben estar disponibles.");
+      }
+
+      res.status(201).json(await ExchangeModel.createRequest({
+        usuarioSolicitanteId: req.auth.userId,
+        productoSolicitadoId: requestedProduct.id,
+        productoOfrecidoId: offeredProduct.id
+      }));
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async updateRequestStatus(req, res, next) {
+    try {
+      const id = idSchema.parse(req.params.id);
+      const { estado } = statusSchema.parse(req.body);
+      const request = await ExchangeModel.getRequest(id);
+      if (!request) throw new HttpError(404, "Solicitud no encontrada.");
+      if (request.estado !== "PENDIENTE") throw new HttpError(409, "La solicitud ya fue procesada.");
+
+      const isRequester = request.usuarioSolicitanteId === req.auth.userId;
+      const isOwner = request.productoSolicitado.usuarioId === req.auth.userId;
+
+      if (estado === "RETIRADA" && !isRequester) throw new HttpError(403, "Solo el solicitante puede retirar la solicitud.");
+      if (["ACEPTADA", "RECHAZADA"].includes(estado) && !isOwner) {
+        throw new HttpError(403, "Solo el propietario puede procesar la solicitud.");
+      }
+
+      if (estado === "ACEPTADA") {
+        await ExchangeModel.acceptRequest(request);
+        return res.json(await ExchangeModel.getRequest(id));
+      }
+
+      res.json(await ExchangeModel.updateRequestStatus(id, estado));
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async cancelExchange(req, res, next) {
+    try {
+      const id = idSchema.parse(req.params.id);
+      const exchange = await ExchangeModel.getExchange(id);
+      if (!exchange) throw new HttpError(404, "Intercambio no encontrado.");
+      if (![exchange.propietarioId, exchange.solicitanteId].includes(req.auth.userId)) {
+        throw new HttpError(403, "No participas en este intercambio.");
+      }
+      if (exchange.estado !== "ACTIVO") throw new HttpError(409, "El intercambio no está activo.");
+
+      res.json(await ExchangeModel.cancelExchange(id));
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async confirmExchange(req, res, next) {
+    try {
+      const id = idSchema.parse(req.params.id);
+      const exchange = await ExchangeModel.getExchange(id);
+      if (!exchange) throw new HttpError(404, "Intercambio no encontrado.");
+      if (exchange.estado !== "ACTIVO") throw new HttpError(409, "El intercambio no está activo.");
+
+      let actor;
+      if (exchange.propietarioId === req.auth.userId) actor = "PROPIETARIO";
+      if (exchange.solicitanteId === req.auth.userId) actor = "SOLICITANTE";
+      if (!actor) throw new HttpError(403, "No participas en este intercambio.");
+
+      res.json(await ExchangeModel.confirmExchange(id, actor));
+    } catch (error) {
+      next(error);
+    }
+  }
+};
