@@ -221,7 +221,7 @@ export default function RequestsScreen() {
 											<StatusPill status={displayStatus} />
 										</View>
 
-										<View style={styles.exchangeFlow}>
+										<View style={[styles.exchangeFlow, isTabletDown && styles.mobileExchangeFlow]}>
 											<ProductPreview label="Quieren" product={request.productoSolicitado} />
 											<View style={styles.swapIcon}>
 												<Text style={styles.swapIconText}>⇄</Text>
@@ -229,14 +229,14 @@ export default function RequestsScreen() {
 											<ProductPreview label="Ofrecen" product={request.productoOfrecido} />
 										</View>
 
-										<View style={styles.cardFooter}>
+										<View style={[styles.cardFooter, isTabletDown && styles.mobileCardFooter]}>
 											<Text style={styles.footerHint}>
 												{request.estado === "PENDIENTE"
 													? selectedTab === "recibidas" ? "Tienes una propuesta pendiente de respuesta." : "Esperando respuesta del propietario."
 													: request.intercambio?.estado === "ACTIVO" ? "Ya pueden coordinar por chat y confirmar el intercambio." : "Consulta el detalle para revisar el estado final."}
 											</Text>
 											<ButtonOutline
-												size="small"
+												size="compact"
 												onPress={() => router.push({ pathname: "/request/[id]", params: { id: String(request.id) } })}
 											>
 												Ver detalle
@@ -275,7 +275,8 @@ const styles = StyleSheet.create({
 	statusDot: { width: 7, height: 7, borderRadius: radius.full },
 	statusText: { fontFamily: typography.family, fontSize: typography.size.xs, fontWeight: typography.weight.bold },
 	exchangeFlow: { width: "100%", flexDirection: "row", alignItems: "center", gap: spacing.sm },
-	productPreview: { flex: 1, minWidth: 0, overflow: "hidden", backgroundColor: colors.background.subtle, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border.default },
+	mobileExchangeFlow: { flexDirection: "column", alignItems: "stretch" },
+	productPreview: { flex: 1, width: "100%", minWidth: 0, overflow: "hidden", backgroundColor: colors.background.subtle, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border.default },
 	productImage: { width: "100%", height: 116, backgroundColor: colors.background.subtle },
 	imagePlaceholder: { width: "100%", height: 116, alignItems: "center", justifyContent: "center", backgroundColor: colors.background.subtle },
 	imagePlaceholderText: { fontFamily: typography.family, fontSize: typography.size.xs, color: colors.text.muted },
@@ -285,5 +286,6 @@ const styles = StyleSheet.create({
 	swapIcon: { width: 34, height: 34, alignItems: "center", justifyContent: "center", borderRadius: radius.full, backgroundColor: colors.action.primary },
 	swapIconText: { fontFamily: typography.family, fontSize: typography.size.md, fontWeight: typography.weight.bold, color: colors.action.primaryForeground },
 	cardFooter: { width: "100%", paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: colors.border.default, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md },
+	mobileCardFooter: { alignItems: "stretch", flexDirection: "column" },
 	footerHint: { flex: 1, fontFamily: typography.family, fontSize: typography.size.xs, lineHeight: 18, color: colors.text.secondary },
 });
