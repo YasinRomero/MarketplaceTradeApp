@@ -1,34 +1,54 @@
 import { Footer } from "@/components/common/Footer";
 import { Header } from "@/components/common/Header";
+import { HeaderSections } from "@/components/common/HeaderSections";
 import { Message } from "@/components/common/Message";
 import { ButtonOutline, ButtonRounded } from "@/components/ui/Button";
 import { Api } from "@/lib/api";
-import { EXCHANGE_ACTIONS, EXCHANGE_REQUEST_STATUSES, EXCHANGE_STATUSES, PRODUCT_STATUSES } from "@/lib/constants";
-import { logger } from "@/lib/logger";
-import { ExchangeRequestSchema, ExchangeSchema, ExchangeType } from "@/schemas/exchange.schema";
-import { ApiId, ProductType } from "@/schemas/product.schema";
 import { useAuthStore } from "@/stores/auth.store";
-import { colors, radius, spacing, typography } from "@/theme";
-import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { colors, radius, responsive, spacing, typography } from "@/theme";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 
-type Request = ReturnType<typeof ExchangeRequestSchema.parse>;
+interface RequestProduct {
+	id: number;
+	usuarioId: number;
+	titulo: string;
+	descripcion: string;
+}
 
-const sameId = (first: ApiId | undefined, second: ApiId | undefined) => String(first) === String(second);
+interface Exchange {
+	id: number;
+	estado: string;
+	propietarioId: number;
+	solicitanteId: number;
+	confirmacionPropietario: boolean;
+	confirmacionSolicitante: boolean;
+	conversacion?: { id: number } | null;
+}
 
-export default function RequestDetailRoute() {
-	const params = useLocalSearchParams<{ id?: string }>();
-	const id = Array.isArray(params.id) ? params.id[0] : params.id;
+interface ExchangeRequest {
+	id: number;
+	usuarioSolicitanteId: number;
+	estado: string;
+	creadoEn: string;
+	productoSolicitado: RequestProduct;
+	productoOfrecido: RequestProduct;
+	intercambio?: Exchange | null;
+}
+
+export default function RequestDetailScreen() {
 	const router = useRouter();
+	const params = useLocalSearchParams<{ id?: string }>();
+	const requestId = Array.isArray(params.id) ? params.id[0] : params.id;
 	const currentUser = useAuthStore((state) => state.currentUser);
 	const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
 	const isHydrated = useAuthStore((state) => state.isHydrated);
-	const [request, setRequest] = useState<Request | null>(null);
-	const [products, setProducts] = useState<ProductType[]>([]);
-	const [exchange, setExchange] = useState<ExchangeType | null>(null);
+	const { width } = useWindowDimensions();
+	const isTabletDown = responsive.isTabletDown(width);
+	const [request, setRequest] = useState<ExchangeRequest | null>(null);
 	const [isLoading, setIsLoading] = useState(true);
-	const [isActing, setIsActing] = useState(false);
+	const [isSaving, setIsSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [success, setSuccess] = useState<string | null>(null);
 
@@ -36,280 +56,116 @@ export default function RequestDetailRoute() {
 		if (isHydrated && !isAuthenticated) router.replace("/auth");
 	}, [isAuthenticated, isHydrated, router]);
 
+	const loadRequest = useCallback(async () => {
+		if (!requestId) return;
+		setIsLoading(true);
+		setError(null);
+		try {
+			setRequest(await Api<ExchangeRequest>(`/solicitudes/${encodeURIComponent(requestId)}`));
+		} catch (loadError) {
+			setError(loadError instanceof Error ? loadError.message : "No se pudo cargar la solicitud.");
+		} finally {
+			setIsLoading(false);
+		}
+	}, [requestId]);
+
 	useEffect(() => {
-		if (!id || !currentUser) return;
-		let isActive = true;
-		const loadDetail = async () => {
-			setIsLoading(true);
-			setError(null);
-			try {
-				const [loadedRequest, loadedProducts, loadedExchanges] = await Promise.all([
-					Api<unknown>(`/solicitudesIntercambio/${encodeURIComponent(id)}`),
-					Api<ProductType[]>("/productos"),
-					Api<ExchangeType[]>(`/intercambios?solicitudIntercambioId=${encodeURIComponent(id)}`),
-				]);
-				const parsedRequest = ExchangeRequestSchema.parse(loadedRequest);
-				const parsedExchange = loadedExchanges[0] ? ExchangeSchema.parse(loadedExchanges[0]) : null;
-				if (isActive) {
-					setRequest(parsedRequest);
-					setProducts(loadedProducts);
-					setExchange(parsedExchange);
-				}
-			} catch (loadError) {
-				const message = loadError instanceof Error ? loadError.message : "No se pudo cargar la solicitud.";
-				if (isActive) setError(message);
-				logger.error("No se pudo cargar el detalle de la solicitud", loadError);
-			} finally {
-				if (isActive) setIsLoading(false);
-			}
-		};
+		if (isAuthenticated) void loadRequest();
+	}, [isAuthenticated, loadRequest]);
 
-		loadDetail();
-
-		return () => {
-			isActive = false;
-		};
-	}, [currentUser, id]);
-
-	if (!isHydrated || !isAuthenticated) return null;
-	if (!id?.trim()) return <Redirect href="/requests" />;
-
-	const requestedProduct = request
-		? products.find((product) => sameId(product.id, request.productoSolicitadoId))
-		: undefined;
-	const offeredProduct = request
-		? products.find((product) => sameId(product.id, request.productoOfrecidoId))
-		: undefined;
-	const isRequester = Boolean(currentUser && request && sameId(currentUser.id, request.usuarioSolicitanteId));
-	const isOwner = Boolean(currentUser && requestedProduct && sameId(currentUser.id, requestedProduct.usuarioId));
-
-	const patchExchange = async (changes: Partial<ExchangeType>) => {
-		if (!exchange) return null;
-		const updated = await Api<ExchangeType>(`/intercambios/${encodeURIComponent(String(exchange.id))}`, {
-			method: "PATCH",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify(changes),
-		});
-		setExchange(updated);
-		return updated;
-	};
-
-	const handleAction = async (action: (typeof EXCHANGE_ACTIONS)[keyof typeof EXCHANGE_ACTIONS]) => {
-		if (!request || !currentUser || isActing) return;
-
+	const changeRequestStatus = async (estado: "ACEPTADA" | "RECHAZADA" | "RETIRADA") => {
+		if (!request || isSaving) return;
+		setIsSaving(true);
 		setError(null);
 		setSuccess(null);
-		setIsActing(true);
-
 		try {
-			const now = new Date().toISOString();
-
-			if (action === EXCHANGE_ACTIONS.WITDRAW) {
-				if (!isRequester || request.estado !== EXCHANGE_REQUEST_STATUSES.PENDIENTE)
-					throw new Error("Solo el solicitante puede retirar una solicitud pendiente.");
-				const updated = await Api<Request>(`/solicitudesIntercambio/${request.id}`, {
-					method: "PATCH",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({ estado: EXCHANGE_REQUEST_STATUSES.RETIRADA, actualizadoEn: now }),
-				});
-				setRequest(updated);
-				setSuccess("Solicitud retirada.");
-			}
-
-			if (action === EXCHANGE_ACTIONS.REJECT) {
-				if (!isOwner || request.estado !== EXCHANGE_REQUEST_STATUSES.PENDIENTE)
-					throw new Error("Solo el propietario puede rechazar una solicitud pendiente.");
-				const updated = await Api<Request>(`/solicitudesIntercambio/${request.id}`, {
-					method: "PATCH",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({ estado: EXCHANGE_REQUEST_STATUSES.RECHAZADA, actualizadoEn: now }),
-				});
-				setRequest(updated);
-				setSuccess("Solicitud rechazada.");
-			}
-
-			if (action === EXCHANGE_ACTIONS.ACCEPT) {
-				if (
-					!isOwner ||
-					!requestedProduct ||
-					!offeredProduct ||
-					request.estado !== EXCHANGE_REQUEST_STATUSES.PENDIENTE
-				)
-					throw new Error("Solo el propietario puede aceptar una solicitud pendiente.");
-				const updatedRequest = await Api<Request>(`/solicitudesIntercambio/${request.id}`, {
-					method: "PATCH",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({ estado: EXCHANGE_REQUEST_STATUSES.ACEPTADA, actualizadoEn: now }),
-				});
-				const createdExchange = await Api<ExchangeType>("/intercambios", {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({
-						solicitudIntercambioId: request.id,
-						propietarioId: requestedProduct.usuarioId,
-						solicitanteId: request.usuarioSolicitanteId,
-						sedePropietarioId: requestedProduct.sedeId,
-						sedeSolicitanteId: offeredProduct.sedeId,
-						estado: EXCHANGE_STATUSES.ACTIVO,
-						confirmacionPropietario: false,
-						confirmacionSolicitante: false,
-						confirmadoPropietarioEn: null,
-						confirmadoSolicitanteEn: null,
-						finalizadoEn: null,
-						canceladoEn: null,
-						creadoEn: now,
-					}),
-				});
-				setRequest(updatedRequest);
-				setExchange(createdExchange);
-				setSuccess("Solicitud aceptada e intercambio activo creado.");
-			}
-
-			if (action === EXCHANGE_ACTIONS.CANCEL) {
-				if (!exchange || exchange.estado !== EXCHANGE_STATUSES.ACTIVO || (!isOwner && !isRequester))
-					throw new Error("Solo los participantes pueden cancelar un intercambio activo.");
-				await patchExchange({ estado: EXCHANGE_STATUSES.CANCELADO, canceladoEn: now });
-				setSuccess("Intercambio cancelado.");
-			}
-
-			if (action === EXCHANGE_ACTIONS.OWNER_CONFIRM) {
-				if (
-					!exchange ||
-					!isOwner ||
-					exchange.estado !== EXCHANGE_STATUSES.ACTIVO ||
-					exchange.confirmacionPropietario
-				)
-					throw new Error("El propietario no puede confirmar este intercambio.");
-				await patchExchange({ confirmacionPropietario: true, confirmadoPropietarioEn: now });
-				setSuccess("Intercambio marcado como realizado. Falta la confirmación del solicitante.");
-			}
-
-			if (action === EXCHANGE_ACTIONS.REQUESTER_CONFIRM) {
-				if (
-					!exchange ||
-					!isRequester ||
-					exchange.estado !== EXCHANGE_STATUSES.ACTIVO ||
-					!exchange.confirmacionPropietario ||
-					exchange.confirmacionSolicitante
-				)
-					throw new Error("El solicitante solo puede confirmar después del propietario.");
-
-				await Promise.all([
-					Api(`/productos/${encodeURIComponent(String(requestedProduct?.id))}`, {
-						method: "PATCH",
-						headers: { "Content-Type": "application/json" },
-						body: JSON.stringify({
-							estado: PRODUCT_STATUSES.INTERCAMBIADO,
-							estaVisible: false,
-							actualizadoEn: now,
-						}),
-					}),
-					Api(`/productos/${encodeURIComponent(String(offeredProduct?.id))}`, {
-						method: "PATCH",
-						headers: { "Content-Type": "application/json" },
-						body: JSON.stringify({
-							estado: PRODUCT_STATUSES.INTERCAMBIADO,
-							estaVisible: false,
-							actualizadoEn: now,
-						}),
-					}),
-				]);
-				await patchExchange({
-					confirmacionSolicitante: true,
-					confirmadoSolicitanteEn: now,
-					estado: EXCHANGE_STATUSES.FINALIZADO,
-					finalizadoEn: now,
-				});
-
-				setSuccess("Intercambio finalizado y productos marcados como intercambiados.");
-			}
+			await Api(`/solicitudes/${request.id}/estado`, {
+				method: "PATCH",
+				body: JSON.stringify({ estado }),
+			});
+			setSuccess(`La solicitud cambió a ${estado.toLowerCase()}.`);
+			await loadRequest();
 		} catch (actionError) {
-			const message = actionError instanceof Error ? actionError.message : "No se pudo completar la acción.";
-			setError(message);
-			logger.error("No se pudo completar la acción del detalle de intercambio", actionError);
+			setError(actionError instanceof Error ? actionError.message : "No se pudo actualizar la solicitud.");
 		} finally {
-			setIsActing(false);
+			setIsSaving(false);
 		}
 	};
+
+	const exchangeAction = async (action: "cancelar" | "confirmar") => {
+		if (!request?.intercambio || isSaving) return;
+		setIsSaving(true);
+		setError(null);
+		setSuccess(null);
+		try {
+			await Api(`/intercambios/${request.intercambio.id}/${action}`, { method: "PATCH" });
+			setSuccess(action === "cancelar" ? "Intercambio cancelado." : "Confirmación registrada.");
+			await loadRequest();
+		} catch (actionError) {
+			setError(actionError instanceof Error ? actionError.message : "No se pudo actualizar el intercambio.");
+		} finally {
+			setIsSaving(false);
+		}
+	};
+
+	if (!isHydrated || !isAuthenticated || !currentUser) return null;
+
+	const isRequester = request?.usuarioSolicitanteId === Number(currentUser.id);
+	const isOwner = request?.productoSolicitado.usuarioId === Number(currentUser.id);
+	const exchange = request?.intercambio ?? null;
+	const alreadyConfirmed = exchange
+		? (exchange.propietarioId === Number(currentUser.id) && exchange.confirmacionPropietario) ||
+			(exchange.solicitanteId === Number(currentUser.id) && exchange.confirmacionSolicitante)
+		: false;
 
 	return (
 		<ScrollView style={styles.screen} contentContainerStyle={styles.contentContainer} stickyHeaderIndices={[0]}>
 			<Header />
-			<View style={styles.section}>
+			<View style={[styles.section, isTabletDown && styles.mobileSection]}>
 				<View style={styles.container}>
-					{isLoading && (
-						<Message title="Cargando solicitud" message="Estamos consultando el detalle del intercambio." />
-					)}
+					<HeaderSections size="2xl" title={request ? `Solicitud #${request.id}` : "Detalle de solicitud"} description="Gestiona el estado del intercambio y coordina con la otra persona." />
+					{isLoading && <Message title="Cargando solicitud" message="Estamos consultando la información." />}
 					{error && <Message title="No se pudo completar la acción" message={error} />}
 					{success && <Message title="Acción completada" message={success} />}
 					{!isLoading && request && (
 						<View style={styles.card}>
-							<Text style={styles.title}>{`Solicitud #${request.id}`}</Text>
-							<Text style={styles.detail}>{`Estado de solicitud: ${request.estado}`}</Text>
-							<Text
-								style={styles.detail}
-							>{`Solicitas: ${requestedProduct?.titulo ?? `Producto #${request.productoSolicitadoId}`}`}</Text>
-							<Text
-								style={styles.detail}
-							>{`Ofreces: ${offeredProduct?.titulo ?? `Producto #${request.productoOfrecidoId}`}`}</Text>
-							{exchange && (
-								<Text style={styles.detail}>{`Estado del intercambio: ${exchange.estado}`}</Text>
-							)}
-							<View style={styles.actions}>
-								{isRequester && request.estado === EXCHANGE_REQUEST_STATUSES.PENDIENTE && (
-									<ButtonOutline
-										disabled={isActing}
-										onPress={() => void handleAction(EXCHANGE_ACTIONS.WITDRAW)}
-									>
-										Retirar solicitud
-									</ButtonOutline>
-								)}
-								{isOwner && request.estado === EXCHANGE_REQUEST_STATUSES.PENDIENTE && (
-									<ButtonRounded
-										disabled={isActing}
-										onPress={() => void handleAction(EXCHANGE_ACTIONS.ACCEPT)}
-									>
-										Aceptar intercambio
-									</ButtonRounded>
-								)}
-								{isOwner && request.estado === EXCHANGE_REQUEST_STATUSES.PENDIENTE && (
-									<ButtonOutline
-										disabled={isActing}
-										onPress={() => void handleAction(EXCHANGE_ACTIONS.REJECT)}
-									>
-										Rechazar
-									</ButtonOutline>
-								)}
-								{exchange?.estado === EXCHANGE_STATUSES.ACTIVO && (isOwner || isRequester) && (
-									<ButtonOutline
-										disabled={isActing}
-										onPress={() => void handleAction(EXCHANGE_ACTIONS.CANCEL)}
-									>
-										Cancelar intercambio
-									</ButtonOutline>
-								)}
-								{exchange?.estado === EXCHANGE_STATUSES.ACTIVO &&
-									isOwner &&
-									!exchange.confirmacionPropietario && (
-										<ButtonRounded
-											disabled={isActing}
-											onPress={() => void handleAction(EXCHANGE_ACTIONS.OWNER_CONFIRM)}
-										>
-											El intercambio fue realizado
-										</ButtonRounded>
-									)}
-								{exchange?.estado === EXCHANGE_STATUSES.ACTIVO &&
-									isRequester &&
-									exchange.confirmacionPropietario &&
-									!exchange.confirmacionSolicitante && (
-										<ButtonRounded
-											disabled={isActing}
-											onPress={() => void handleAction(EXCHANGE_ACTIONS.REQUESTER_CONFIRM)}
-										>
-											Confirmar intercambio
-										</ButtonRounded>
-									)}
+							<View style={styles.headerRow}>
+								<Text style={styles.title}>{request.estado}</Text>
+								<Text style={styles.meta}>{new Date(request.creadoEn).toLocaleDateString()}</Text>
 							</View>
+							<View style={styles.productBox}>
+								<Text style={styles.label}>Producto solicitado</Text>
+								<Text style={styles.productTitle}>{request.productoSolicitado.titulo}</Text>
+								<Text style={styles.meta}>{request.productoSolicitado.descripcion}</Text>
+							</View>
+							<View style={styles.productBox}>
+								<Text style={styles.label}>Producto ofrecido</Text>
+								<Text style={styles.productTitle}>{request.productoOfrecido.titulo}</Text>
+								<Text style={styles.meta}>{request.productoOfrecido.descripcion}</Text>
+							</View>
+
+							{request.estado === "PENDIENTE" && (
+								<View style={styles.actions}>
+									{isOwner && <ButtonRounded disabled={isSaving} onPress={() => void changeRequestStatus("ACEPTADA")}>Aceptar</ButtonRounded>}
+									{isOwner && <ButtonOutline disabled={isSaving} onPress={() => void changeRequestStatus("RECHAZADA")}>Rechazar</ButtonOutline>}
+									{isRequester && <ButtonOutline disabled={isSaving} onPress={() => void changeRequestStatus("RETIRADA")}>Retirar solicitud</ButtonOutline>}
+								</View>
+							)}
+
+							{exchange && (
+								<View style={styles.exchangeBox}>
+									<Text style={styles.productTitle}>{`Intercambio #${exchange.id} · ${exchange.estado}`}</Text>
+									<Text style={styles.meta}>{`Propietario confirmado: ${exchange.confirmacionPropietario ? "Sí" : "No"}`}</Text>
+									<Text style={styles.meta}>{`Solicitante confirmado: ${exchange.confirmacionSolicitante ? "Sí" : "No"}`}</Text>
+									<View style={styles.actions}>
+										{exchange.estado === "ACTIVO" && exchange.conversacion && (
+											<ButtonRounded onPress={() => router.push({ pathname: "/chat", params: { type: "solicitud", id: String(request.id) } })}>Abrir chat</ButtonRounded>
+										)}
+										{exchange.estado === "ACTIVO" && !alreadyConfirmed && <ButtonOutline disabled={isSaving} onPress={() => void exchangeAction("confirmar")}>Confirmar intercambio</ButtonOutline>}
+										{exchange.estado === "ACTIVO" && <ButtonOutline disabled={isSaving} onPress={() => void exchangeAction("cancelar")}>Cancelar intercambio</ButtonOutline>}
+									</View>
+								</View>
+							)}
 						</View>
 					)}
 				</View>
@@ -320,53 +176,18 @@ export default function RequestDetailRoute() {
 }
 
 const styles = StyleSheet.create({
-	screen: {
-		width: "100%",
-		flex: 1,
-	},
-
-	contentContainer: {
-		flexGrow: 1,
-	},
-
-	section: {
-		width: "100%",
-		padding: spacing["2xl"],
-		backgroundColor: colors.background.page,
-	},
-
-	container: {
-		width: "100%",
-		maxWidth: 1232,
-		alignSelf: "center",
-	},
-
-	card: {
-		width: "100%",
-		padding: spacing.xl,
-		gap: spacing.md,
-		backgroundColor: colors.background.surface,
-		borderWidth: 1,
-		borderColor: colors.border.default,
-		borderRadius: radius.xl,
-	},
-
-	title: {
-		fontFamily: typography.family,
-		fontSize: typography.size.lg,
-		fontWeight: typography.weight.bold,
-		color: colors.text.primary,
-	},
-
-	detail: {
-		fontFamily: typography.family,
-		fontSize: typography.size.md,
-		color: colors.text.secondary,
-	},
-
-	actions: {
-		width: "100%",
-		gap: spacing.sm,
-		marginTop: spacing.md,
-	},
+	screen: { width: "100%", flex: 1 },
+	contentContainer: { flexGrow: 1 },
+	section: { width: "100%", padding: spacing["2xl"], backgroundColor: colors.background.page },
+	mobileSection: { padding: spacing.lg },
+	container: { width: "100%", maxWidth: 900, alignSelf: "center", gap: spacing.lg },
+	card: { width: "100%", padding: spacing.xl, gap: spacing.lg, backgroundColor: colors.background.surface, borderWidth: 1, borderColor: colors.border.default, borderRadius: radius.xl },
+	headerRow: { flexDirection: "row", justifyContent: "space-between", gap: spacing.md },
+	title: { fontFamily: typography.family, fontSize: typography.size.lg, fontWeight: typography.weight.bold, color: colors.action.primary },
+	productBox: { gap: spacing.xs, padding: spacing.md, backgroundColor: colors.background.subtle, borderRadius: radius.lg },
+	exchangeBox: { gap: spacing.sm, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: colors.border.default },
+	label: { fontFamily: typography.family, fontSize: typography.size.xs, fontWeight: typography.weight.semibold, color: colors.text.secondary },
+	productTitle: { fontFamily: typography.family, fontSize: typography.size.md, fontWeight: typography.weight.bold, color: colors.text.primary },
+	meta: { fontFamily: typography.family, fontSize: typography.size.sm, color: colors.text.secondary },
+	actions: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
 });
