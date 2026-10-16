@@ -1,7 +1,7 @@
 import { Api } from "@/lib/api";
 import { PRODUCT_STATUSES } from "@/lib/constants";
 import { logger } from "@/lib/logger";
-import { ProductImageType, ProductType } from "@/schemas/product.schema";
+import { ProductImageType, ProductSchema, ProductType } from "@/schemas/product.schema";
 import { useFilterStore } from "@/stores/filter.store";
 import { useState } from "react";
 
@@ -20,57 +20,29 @@ export function useMarketplace() {
 		setError(null);
 
 		try {
-			const [productsResponse, imagesResponse] = await Promise.all([
-				Api<ProductType[]>("/productos"),
-				Api<ProductImageType[]>("/productosImagenes"),
-			]);
+			const params = new URLSearchParams({ estado: PRODUCT_STATUSES.DISPONIBLE, estaVisible: "true" });
+			if (filters.selectedCampusId !== null) params.set("sedeId", String(filters.selectedCampusId));
+			if (filters.selectedCategoryId !== null) params.set("categoriaId", String(filters.selectedCategoryId));
+			if (filters.search.trim()) params.set("search", filters.search.trim());
 
-			const search = filters.search.trim().toLowerCase();
+			const response = await Api<unknown[]>(`/productos?${params.toString()}`);
+			const loadedProducts = response.map((item) => ProductSchema.parse(item));
+			const normalized = loadedProducts.map((product) => ({
+				...product,
+				image: [...(product.imagenes ?? [])].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0)),
+			}));
 
-			const filteredProducts = productsResponse
-				.filter((product) => {
-					const isAvailable = product.estaVisible && product.estado === PRODUCT_STATUSES.DISPONIBLE;
-
-					const matchesCampus =
-						filters.selectedCampusId === null || Number(product.sedeId) === filters.selectedCampusId;
-
-					const matchesCategory =
-						filters.selectedCategoryId === null ||
-						Number(product.categoriaId) === filters.selectedCategoryId;
-
-					const matchesSearch =
-						!search ||
-						product.titulo.toLowerCase().includes(search) ||
-						product.descripcion.toLowerCase().includes(search);
-
-					return isAvailable && matchesCampus && matchesCategory && matchesSearch;
-				})
-				.map((product) => ({
-					...product,
-					image: imagesResponse
-						.filter((image) => String(image.productoId) === String(product.id))
-						.sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0)),
-				}));
-
-			setProducts(filteredProducts);
-
-			logger.info(`Productos del marketplace cargados: ${filteredProducts.length}`);
-		} catch (error) {
-			const message = error instanceof Error ? error.message : "No se pudieron cargar los productos.";
-
+			setProducts(normalized);
+			logger.info(`Productos del marketplace cargados: ${normalized.length}`);
+		} catch (loadError) {
+			const message = loadError instanceof Error ? loadError.message : "No se pudieron cargar los productos.";
 			setProducts([]);
 			setError(message);
-
-			logger.error("No se pudieron cargar los productos del marketplace", error);
+			logger.error("No se pudieron cargar los productos del marketplace", loadError);
 		} finally {
 			setIsLoading(false);
 		}
 	};
 
-	return {
-		products,
-		isLoading,
-		error,
-		loadProducts,
-	};
+	return { products, isLoading, error, loadProducts };
 }
