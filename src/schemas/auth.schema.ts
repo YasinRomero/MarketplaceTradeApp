@@ -22,20 +22,32 @@ export const RegistrationSchema = z.object({
 
 export const UserSchema = z.object({
 	id: z.coerce.number().int().positive(),
-	sedeId: z.number().int().positive(),
+	sedeId: z.coerce.number().int().positive(),
 	nombres: z.string(),
 	apellidos: z.string(),
 	correo: z.email(),
-	contrasenaHash: z.string(),
 	rol: z.string(),
 	estaActivo: z.boolean(),
 	creadoEn: z.string(),
+	actualizadoEn: z.string().optional(),
+	sede: z
+		.object({
+			id: z.coerce.number().int().positive(),
+			nombre: z.string(),
+			direccion: z.string().nullable().optional(),
+			estaActivo: z.boolean(),
+		})
+		.optional(),
 });
 
-// Queremos que este valor no se valide
-export const UserSessionSchema = UserSchema.omit({ contrasenaHash: true });
+export const UserSessionSchema = UserSchema;
+export const AuthResponseSchema = z.object({
+	user: UserSchema,
+	token: z.string().min(1),
+});
 
 export type LoginType = z.infer<typeof LoginSchema>;
 export type RegistrationType = z.infer<typeof RegistrationSchema>;
 export type UserType = z.infer<typeof UserSchema>;
 export type UserSessionType = z.infer<typeof UserSessionSchema>;
+export type AuthResponseType = z.infer<typeof AuthResponseSchema>;
