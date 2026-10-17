@@ -1,31 +1,22 @@
-import Constants from "expo-constants";
-import { Platform } from "react-native";
+import { useAuthStore } from "@/stores/auth.store";
 
-// En React Native "localhost" apunta al propio dispositivo, no a la PC donde corre json-server.
-// - Web: localhost funciona directamente.
-// - Emulador Android: la PC es 10.0.2.2.
-// - Dispositivo físico (Expo Go): se usa el host desde el cual Expo sirve el bundle.
-function resolveApiUrl(): string {
-	if (Platform.OS === "web") return "http://localhost:3001";
+const API_URL = "http://localhost:3001/api";
 
-	const hostUri = Constants.expoConfig?.hostUri;
+export async function Api<T>(path: string, options: RequestInit = {}): Promise<T> {
+	const token = useAuthStore.getState().token;
+	const response = await fetch(`${API_URL}${path}`, {
+		...options,
+		headers: {
+			"Content-Type": "application/json",
+			...(token && { Authorization: `Bearer ${token}` }),
+			...options.headers,
+		},
+	});
 
-	if (hostUri) {
-		const host = hostUri.split(":")[0];
-		if (host && host !== "localhost" && host !== "127.0.0.1") {
-			return `http://${host}:3001`;
-		}
+	if (!response.ok) {
+		const error = await response.json();
+		throw new Error(error.message || "Error al consumir la API");
 	}
 
-	if (Platform.OS === "android") return "http://10.0.2.2:3001";
-
-	return "http://localhost:3001";
-}
-
-export const API_URL = resolveApiUrl();
-
-export async function Api<T>(path: string, options?: RequestInit): Promise<T> {
-	const response = await fetch(`${API_URL}${path}`, options);
-	if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
-	return response.json() as Promise<T>;
+	return response.json();
 }

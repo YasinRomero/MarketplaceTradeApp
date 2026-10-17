@@ -5,66 +5,119 @@ import { Message } from "@/components/common/Message";
 import { Tab } from "@/components/common/Tab";
 import { ButtonOutline } from "@/components/ui/Button";
 import { Api } from "@/lib/api";
-import { EXCHANGE_REQUEST_STATUSES } from "@/lib/constants";
-import { logger } from "@/lib/logger";
-import { ApiId } from "@/schemas/product.schema";
 import { useAuthStore } from "@/stores/auth.store";
 import { colors, radius, responsive, spacing, typography } from "@/theme";
+import { Image } from "expo-image";
 import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
-import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+
+interface RequestProductImage {
+	id: number;
+	url: string;
+	orden: number;
+}
+
+interface RequestProduct {
+	id: number;
+	usuarioId: number;
+	titulo: string;
+	descripcion?: string;
+	imagenes?: RequestProductImage[];
+}
+
+interface RequestUser {
+	id: number;
+	nombres: string;
+	apellidos: string;
+}
 
 interface ExchangeRequest {
-	id: ApiId;
-	usuarioSolicitanteId: ApiId;
-	productoSolicitadoId: ApiId;
-	productoOfrecidoId: ApiId;
+	id: number;
+	usuarioSolicitanteId: number;
+	productoSolicitadoId: number;
+	productoOfrecidoId: number;
 	estado: string;
 	creadoEn: string;
-	actualizadoEn: string | null;
+	usuarioSolicitante?: RequestUser;
+	productoSolicitado: RequestProduct;
+	productoOfrecido: RequestProduct;
+	intercambio?: { id: number; estado: string } | null;
 }
 
-interface ProductOption {
-	id: ApiId;
-	usuarioId: ApiId;
-	titulo: string;
-}
-
-type RequestTabId = "recibidas" | "enviadas";
+type RequestTabId = "enviadas" | "recibidas";
+type StatusTone = "green" | "yellow" | "red" | "blue" | "purple";
 
 const requestTabs: { id: RequestTabId; label: string }[] = [
 	{ id: "enviadas", label: "Enviadas" },
 	{ id: "recibidas", label: "Recibidas" },
 ];
 
-// Los ids de db.json pueden ser numéricos o alfanuméricos: siempre se comparan como texto.
-const sameId = (first: ApiId | undefined, second: ApiId | undefined) => String(first) === String(second);
-
-// Limpieza defensiva: descarta caracteres inválidos heredados en ids ya guardados (ej. "1)" → "1").
-const sanitizeProductId = (productId: ApiId): string => {
-	const cleanId = String(productId)
-		.trim()
-		.replace(/[^A-Za-z0-9_-]/g, "");
-	if (cleanId !== String(productId)) {
-		logger.warn(
-			`Identificador de producto de solicitud corregido: guardado="${productId}", corregido="${cleanId}"`,
-		);
-	}
-	return cleanId;
+const statusConfig: Record<string, { label: string; tone: StatusTone }> = {
+	PENDIENTE: { label: "Pendiente", tone: "yellow" },
+	ACEPTADA: { label: "Aceptada", tone: "green" },
+	RECHAZADA: { label: "Rechazada", tone: "red" },
+	RETIRADA: { label: "Retirada", tone: "purple" },
+	ACTIVO: { label: "En coordinación", tone: "blue" },
+	FINALIZADO: { label: "Finalizado", tone: "green" },
+	CANCELADO: { label: "Cancelado", tone: "red" },
 };
+
+function formatDate(value: string) {
+	const date = new Date(value);
+	if (Number.isNaN(date.getTime())) return "Fecha no disponible";
+
+	return date.toLocaleDateString("es-PE", {
+		day: "2-digit",
+		month: "short",
+		year: "numeric",
+	});
+}
+
+function StatusPill({ status }: { status: string }) {
+	const config = statusConfig[status] ?? { label: status, tone: "blue" as StatusTone };
+	const palette = colors.card[config.tone];
+
+	return (
+		<View style={[styles.statusPill, { backgroundColor: palette.background }]}>
+			<View style={[styles.statusDot, { backgroundColor: palette.foreground }]} />
+			<Text style={[styles.statusText, { color: palette.foreground }]}>{config.label}</Text>
+		</View>
+	);
+}
+
+function ProductPreview({ label, product }: { label: string; product: RequestProduct }) {
+	const imageUrl = product.imagenes?.[0]?.url;
+
+	return (
+		<View style={styles.productPreview}>
+			{imageUrl ? (
+				<Image source={{ uri: imageUrl }} style={styles.productImage} contentFit="cover" transition={160} />
+			) : (
+				<View style={styles.imagePlaceholder}>
+					<Text style={styles.imagePlaceholderText}>Sin foto</Text>
+				</View>
+			)}
+			<View style={styles.productTextBlock}>
+				<Text style={styles.productLabel}>{label}</Text>
+				<Text style={styles.productTitle} numberOfLines={2}>
+					{product.titulo}
+				</Text>
+			</View>
+		</View>
+	);
+}
 
 export default function RequestsScreen() {
 	const router = useRouter();
 	const { width } = useWindowDimensions();
 	const isTabletDown = responsive.isTabletDown(width);
-
 	const currentUser = useAuthStore((state) => state.currentUser);
 	const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
 	const isHydrated = useAuthStore((state) => state.isHydrated);
-
 	const [requests, setRequests] = useState<ExchangeRequest[]>([]);
-	const [products, setProducts] = useState<ProductOption[]>([]);
 	const [isLoading, setIsLoading] = useState(false);
+	const [isRefreshing, setIsRefreshing] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [selectedTab, setSelectedTab] = useState<RequestTabId>("enviadas");
 
@@ -72,162 +125,87 @@ export default function RequestsScreen() {
 		if (isHydrated && !isAuthenticated) router.replace("/auth");
 	}, [isAuthenticated, isHydrated, router]);
 
-	useEffect(() => {
-		if (!currentUser) return;
-
-		let isActive = true;
-		const loadRequests = async () => {
-			logger.info(`Cargando solicitudes de intercambio del usuario: ${currentUser.id}`);
-			setIsLoading(true);
+	const loadRequests = useCallback(
+		async (refresh = false) => {
+			if (!currentUser) return;
+			refresh ? setIsRefreshing(true) : setIsLoading(true);
 			setError(null);
 
 			try {
-				const [loadedRequests, loadedProducts] = await Promise.all([
-					Api<ExchangeRequest[]>("/solicitudesIntercambio"),
-					Api<ProductOption[]>("/productos"),
-				]);
-
-				if (!isActive) return;
-
-				setRequests(loadedRequests);
-				setProducts(loadedProducts);
-
-				const sentCount = loadedRequests.filter((request) =>
-					sameId(request.usuarioSolicitanteId, currentUser.id),
-				).length;
-				const receivedCount = loadedRequests.filter((request) => {
-					if (sameId(request.usuarioSolicitanteId, currentUser.id)) return false;
-					const target = loadedProducts.find((product) =>
-						sameId(product.id, sanitizeProductId(request.productoSolicitadoId)),
-					);
-					return Boolean(target && sameId(target.usuarioId, currentUser.id));
-				}).length;
-				logger.info(
-					`Solicitudes de intercambio cargadas: total=${loadedRequests.length}, enviadas=${sentCount}, recibidas=${receivedCount}`,
-				);
+				setRequests(await Api<ExchangeRequest[]>("/solicitudes"));
 			} catch (loadError) {
-				const message =
-					loadError instanceof Error ? loadError.message : "No se pudieron cargar las solicitudes.";
-				if (isActive) setError(message);
-				logger.error("No se pudieron cargar las solicitudes de intercambio", loadError);
+				setError(loadError instanceof Error ? loadError.message : "No se pudieron cargar las solicitudes.");
 			} finally {
-				if (isActive) setIsLoading(false);
+				refresh ? setIsRefreshing(false) : setIsLoading(false);
 			}
-		};
+		},
+		[currentUser],
+	);
 
-		loadRequests();
-
-		return () => {
-			isActive = false;
-		};
-	}, [currentUser]);
-
-	// F-11: si una solicitud referencia un producto que el catálogo no trajo se consulta directo
-	// a /productos para que la tarjeta muestre el nombre real y nunca "Producto #id".
 	useEffect(() => {
-		if (!isHydrated || !isAuthenticated) return;
-		const missingTitleIds = new Set<string>();
-		for (const request of requests) {
-			for (const rawId of [request.productoSolicitadoId, request.productoOfrecidoId]) {
-				const productId = sanitizeProductId(rawId);
-				if (!productId) continue;
-				if (!products.some((product) => sameId(product.id, productId))) missingTitleIds.add(productId);
-			}
-		}
+		void loadRequests();
+	}, [loadRequests]);
 
-		if (missingTitleIds.size === 0) return;
+	const visibleRequests = useMemo(() => {
+		if (!currentUser) return [];
+		return requests.filter((request) =>
+			selectedTab === "enviadas"
+				? request.usuarioSolicitanteId === Number(currentUser.id)
+				: request.productoSolicitado.usuarioId === Number(currentUser.id),
+		);
+	}, [currentUser, requests, selectedTab]);
 
-		let isActive = true;
+	const summary = useMemo(() => {
+		const pending = visibleRequests.filter((request) => request.estado === "PENDIENTE").length;
+		const active = visibleRequests.filter((request) => request.intercambio?.estado === "ACTIVO").length;
+		const completed = visibleRequests.filter((request) => request.intercambio?.estado === "FINALIZADO").length;
+		return { pending, active, completed };
+	}, [visibleRequests]);
 
-		const loadMissingTitles = async () => {
-			logger.info(`Resolviendo nombres de productos ausentes del catálogo: cantidad=${missingTitleIds.size}`);
-			for (const productId of missingTitleIds) {
-				try {
-					const fallbackProduct = await Api<ProductOption>(`/productos/${encodeURIComponent(productId)}`);
-					if (!isActive) return;
-					setProducts((current) =>
-						current.some((product) => sameId(product.id, productId))
-							? current
-							: [...current, fallbackProduct],
-					);
-					logger.info(
-						`Nombre de producto de solicitud resuelto: producto=${productId}, título=${fallbackProduct.titulo}`,
-					);
-				} catch (titleError) {
-					logger.error(
-						`No se pudo resolver el nombre del producto de la solicitud: producto=${productId}`,
-						titleError,
-					);
-				}
-			}
-		};
-
-		loadMissingTitles();
-
-		return () => {
-			isActive = false;
-		};
-	}, [requests, products, isAuthenticated, isHydrated]);
-
-	if (!isHydrated || !isAuthenticated) return null;
-
-	const productTitles = (productId: ApiId) => {
-		const cleanId = sanitizeProductId(productId);
-		return products.find((product) => sameId(product.id, cleanId))?.titulo ?? `Producto #${cleanId}`;
-	};
-
-	const visibleRequests = currentUser
-		? requests.filter((request) => {
-				if (selectedTab === "enviadas") return sameId(request.usuarioSolicitanteId, currentUser.id);
-				if (sameId(request.usuarioSolicitanteId, currentUser.id)) return false;
-				const targetProduct = products.find((product) =>
-					sameId(product.id, sanitizeProductId(request.productoSolicitadoId)),
-				);
-				return Boolean(targetProduct && sameId(targetProduct.usuarioId, currentUser.id));
-			})
-		: [];
-
-	const requestsTitle = selectedTab === "enviadas" ? "Mis solicitudes" : "Solicitudes recibidas";
-	const requestsDescription =
-		selectedTab === "enviadas"
-			? "Solicitudes de intercambio enviadas desde tu cuenta institucional."
-			: "Propuestas de intercambio que otros usuarios enviaron por tus productos.";
-
-	const statusBadges: Record<string, { label: string; background: string; foreground: string }> = {
-		[EXCHANGE_REQUEST_STATUSES.PENDIENTE]: {
-			label: "Pendiente",
-			background: colors.background.subtle,
-			foreground: colors.text.secondary,
-		},
-		[EXCHANGE_REQUEST_STATUSES.ACEPTADA]: {
-			label: "Aceptada",
-			background: colors.background.subtle,
-			foreground: colors.action.primary,
-		},
-		[EXCHANGE_REQUEST_STATUSES.RECHAZADA]: {
-			label: "Rechazada",
-			background: colors.background.subtle,
-			foreground: colors.card.red.foreground,
-		},
-		[EXCHANGE_REQUEST_STATUSES.RETIRADA]: {
-			label: "Retirada",
-			background: colors.background.subtle,
-			foreground: colors.text.secondary,
-		},
-	};
+	if (!isHydrated || !isAuthenticated || !currentUser) return null;
 
 	return (
-		<ScrollView style={styles.screen} contentContainerStyle={styles.contentContainer} stickyHeaderIndices={[0]}>
+		<ScrollView
+			style={styles.screen}
+			contentContainerStyle={styles.contentContainer}
+			stickyHeaderIndices={[0]}
+			refreshControl={
+				<RefreshControl
+					refreshing={isRefreshing}
+					onRefresh={() => void loadRequests(true)}
+					tintColor={colors.action.primary}
+				/>
+			}
+		>
 			<Header />
 			<View style={[styles.section, isTabletDown && styles.mobileSection]}>
 				<View style={styles.container}>
-					<HeaderSections size="2xl" title={requestsTitle} description={requestsDescription} />
+					<HeaderSections
+						size="2xl"
+						title="Solicitudes de intercambio"
+						description="Revisa tus propuestas, responde solicitudes recibidas y continúa los intercambios activos."
+					/>
 
 					<Tab
 						tabs={requestTabs}
 						selectedId={selectedTab}
 						onChange={(id) => setSelectedTab(id as RequestTabId)}
 					/>
+
+					<View style={styles.summaryRow}>
+						<View style={styles.summaryCard}>
+							<Text style={styles.summaryNumber}>{summary.pending}</Text>
+							<Text style={styles.summaryLabel}>Pendientes</Text>
+						</View>
+						<View style={styles.summaryCard}>
+							<Text style={styles.summaryNumber}>{summary.active}</Text>
+							<Text style={styles.summaryLabel}>En coordinación</Text>
+						</View>
+						<View style={styles.summaryCard}>
+							<Text style={styles.summaryNumber}>{summary.completed}</Text>
+							<Text style={styles.summaryLabel}>Finalizados</Text>
+						</View>
+					</View>
 
 					{isLoading && (
 						<Message title="Cargando solicitudes" message="Estamos consultando tus intercambios." />
@@ -237,13 +215,13 @@ export default function RequestsScreen() {
 						<Message
 							title={
 								selectedTab === "enviadas"
-									? "Aún no tienes solicitudes"
-									: "Aún no tienes solicitudes recibidas"
+									? "Aún no enviaste solicitudes"
+									: "Aún no recibiste solicitudes"
 							}
 							message={
 								selectedTab === "enviadas"
-									? "Cuando propongas un intercambio aparecerá aquí."
-									: "Cuando alguien proponga un intercambio por tus productos aparecerá aquí."
+									? "Explora el marketplace y propón un intercambio cuando encuentres un producto que te interese."
+									: "Las propuestas que otros usuarios hagan por tus productos aparecerán aquí."
 							}
 						/>
 					)}
@@ -251,32 +229,46 @@ export default function RequestsScreen() {
 					{!isLoading && !error && visibleRequests.length > 0 && (
 						<View style={styles.list}>
 							{visibleRequests.map((request) => {
-								const badge =
-									statusBadges[request.estado] ?? statusBadges[EXCHANGE_REQUEST_STATUSES.PENDIENTE];
+								const displayStatus = request.intercambio?.estado ?? request.estado;
+								const requesterName = request.usuarioSolicitante
+									? `${request.usuarioSolicitante.nombres} ${request.usuarioSolicitante.apellidos}`.trim()
+									: "Otro usuario";
+
 								return (
-									<View key={String(request.id)} style={styles.card}>
-										<View style={styles.header}>
-											<Text style={styles.title}>{`Solicitud #${request.id}`}</Text>
-											<View style={[styles.badge, { backgroundColor: badge.background }]}>
-												<Text style={[styles.badgeText, { color: badge.foreground }]}>
-													{badge.label}
+									<View key={request.id} style={[styles.card, isTabletDown && styles.mobileCard]}>
+										<View style={styles.cardHeader}>
+											<View style={styles.cardHeaderText}>
+												<Text style={styles.requestNumber}>Solicitud #{request.id}</Text>
+												<Text style={styles.requestMeta}>
+													{selectedTab === "recibidas"
+														? `Propuesta de ${requesterName}`
+														: "Propuesta enviada por ti"}{" "}
+													· {formatDate(request.creadoEn)}
 												</Text>
 											</View>
+											<StatusPill status={displayStatus} />
 										</View>
 
-										<Text style={styles.detail}>
-											{selectedTab === "enviadas"
-												? `Ofreces: ${productTitles(request.productoOfrecidoId)}`
-												: `Te ofrecen: ${productTitles(request.productoOfrecidoId)}`}
-										</Text>
-										<Text style={styles.detail}>
-											{selectedTab === "enviadas"
-												? `Solicitas: ${productTitles(request.productoSolicitadoId)}`
-												: `Por tu producto: ${productTitles(request.productoSolicitadoId)}`}
-										</Text>
+										<View style={[styles.exchangeFlow, isTabletDown && styles.mobileExchangeFlow]}>
+											<ProductPreview label="Quieren" product={request.productoSolicitado} />
+											<View style={styles.swapIcon}>
+												<Text style={styles.swapIconText}>⇄</Text>
+											</View>
+											<ProductPreview label="Ofrecen" product={request.productoOfrecido} />
+										</View>
 
-										<View style={styles.actions}>
+										<View style={[styles.cardFooter, isTabletDown && styles.mobileCardFooter]}>
+											<Text style={styles.footerHint}>
+												{request.estado === "PENDIENTE"
+													? selectedTab === "recibidas"
+														? "Tienes una propuesta pendiente de respuesta."
+														: "Esperando respuesta del propietario."
+													: request.intercambio?.estado === "ACTIVO"
+														? "Ya pueden coordinar por chat y confirmar el intercambio."
+														: "Consulta el detalle para revisar el estado final."}
+											</Text>
 											<ButtonOutline
+												size="compact"
 												onPress={() =>
 													router.push({
 														pathname: "/request/[id]",
@@ -284,7 +276,7 @@ export default function RequestsScreen() {
 													})
 												}
 											>
-												Ver detalle y gestionar
+												Ver detalle
 											</ButtonOutline>
 										</View>
 									</View>
@@ -300,92 +292,140 @@ export default function RequestsScreen() {
 }
 
 const styles = StyleSheet.create({
-	screen: {
-		width: "100%",
-		flex: 1,
-	},
-	contentContainer: {
+	screen: { width: "100%", flex: 1 },
+	contentContainer: { flexGrow: 1 },
+	section: { width: "100%", padding: spacing["2xl"], backgroundColor: colors.background.page },
+	mobileSection: { padding: spacing.lg },
+	container: { width: "100%", maxWidth: 1232, alignSelf: "center", gap: spacing.lg },
+	summaryRow: { width: "100%", flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
+	summaryCard: {
 		flexGrow: 1,
-	},
-	section: {
-		width: "100%",
-		padding: spacing["2xl"],
-		backgroundColor: colors.background.page,
-	},
-	mobileSection: {
-		padding: spacing.lg,
-	},
-	container: {
-		width: "100%",
-		maxWidth: 1232,
-		alignSelf: "center",
-		gap: spacing.lg,
-	},
-	list: {
-		width: "100%",
-		flexDirection: "row",
-		flexWrap: "wrap",
-		gap: spacing.lg,
-	},
-	card: {
-		flexGrow: 1,
-		flexBasis: 320,
-		maxWidth: 380,
-		padding: spacing.xl,
-		gap: spacing.md,
+		flexBasis: 150,
+		minWidth: 130,
+		paddingVertical: spacing.lg,
+		paddingHorizontal: spacing.xl,
 		backgroundColor: colors.background.surface,
 		borderWidth: 1,
 		borderColor: colors.border.default,
 		borderRadius: radius.xl,
 	},
-	header: {
+	summaryNumber: {
+		fontFamily: typography.family,
+		fontSize: typography.size.xl,
+		fontWeight: typography.weight.bold,
+		color: colors.text.primary,
+	},
+	summaryLabel: {
+		marginTop: spacing.xs,
+		fontFamily: typography.family,
+		fontSize: typography.size.sm,
+		color: colors.text.secondary,
+	},
+	list: { width: "100%", flexDirection: "row", flexWrap: "wrap", alignItems: "stretch", gap: spacing.lg },
+	card: {
+		flexGrow: 1,
+		flexBasis: 520,
+		maxWidth: 596,
+		padding: spacing.xl,
+		gap: spacing.lg,
+		backgroundColor: colors.background.surface,
+		borderWidth: 1,
+		borderColor: colors.border.default,
+		borderRadius: radius.xl,
+	},
+	mobileCard: { maxWidth: "100%", padding: spacing.lg },
+	cardHeader: {
 		width: "100%",
 		flexDirection: "row",
-		alignItems: "center",
+		alignItems: "flex-start",
 		justifyContent: "space-between",
+		gap: spacing.md,
 	},
-	title: {
+	cardHeaderText: { flex: 1, gap: spacing.xs },
+	requestNumber: {
 		fontFamily: typography.family,
 		fontSize: typography.size.md,
 		fontWeight: typography.weight.bold,
 		color: colors.text.primary,
 	},
-	badge: {
-		paddingVertical: 4,
+	requestMeta: { fontFamily: typography.family, fontSize: typography.size.xs, color: colors.text.muted },
+	statusPill: {
+		flexDirection: "row",
+		alignItems: "center",
+		gap: 6,
+		paddingVertical: 6,
 		paddingHorizontal: 10,
 		borderRadius: radius.full,
 	},
-	badgeText: {
+	statusDot: { width: 7, height: 7, borderRadius: radius.full },
+	statusText: { fontFamily: typography.family, fontSize: typography.size.xs, fontWeight: typography.weight.bold },
+	exchangeFlow: { width: "100%", flexDirection: "row", alignItems: "center", gap: spacing.sm },
+	mobileExchangeFlow: { flexDirection: "column", alignItems: "stretch" },
+	productPreview: {
+		flex: 1,
+		width: "100%",
+		minWidth: 0,
+		overflow: "hidden",
+		backgroundColor: colors.background.subtle,
+		borderRadius: radius.lg,
+		borderWidth: 1,
+		borderColor: colors.border.default,
+	},
+	productImage: { width: "100%", height: 116, backgroundColor: colors.background.subtle },
+	imagePlaceholder: {
+		width: "100%",
+		height: 116,
+		alignItems: "center",
+		justifyContent: "center",
+		backgroundColor: colors.background.subtle,
+	},
+	imagePlaceholderText: { fontFamily: typography.family, fontSize: typography.size.xs, color: colors.text.muted },
+	productTextBlock: { padding: spacing.md, gap: spacing.xs },
+	productLabel: {
 		fontFamily: typography.family,
 		fontSize: typography.size.xs,
 		fontWeight: typography.weight.semibold,
+		color: colors.text.muted,
+		textTransform: "uppercase",
+		letterSpacing: 0.6,
 	},
-	detail: {
+	productTitle: {
 		fontFamily: typography.family,
 		fontSize: typography.size.sm,
-		lineHeight: typography.lineHeight.lg,
-		color: colors.text.secondary,
+		fontWeight: typography.weight.bold,
+		color: colors.text.primary,
+		minHeight: 38,
 	},
-	chatButton: {
-		width: "100%",
-		minHeight: 44,
+	swapIcon: {
+		width: 34,
+		height: 34,
 		alignItems: "center",
 		justifyContent: "center",
-		marginTop: spacing.xs,
+		borderRadius: radius.full,
 		backgroundColor: colors.action.primary,
-		borderRadius: radius.md,
 	},
-	chatButtonText: {
+	swapIconText: {
 		fontFamily: typography.family,
-		fontSize: typography.size.sm,
-		fontWeight: typography.weight.medium,
+		fontSize: typography.size.md,
+		fontWeight: typography.weight.bold,
 		color: colors.action.primaryForeground,
 	},
-	actions: {
+	cardFooter: {
 		width: "100%",
+		paddingTop: spacing.md,
+		borderTopWidth: 1,
+		borderTopColor: colors.border.default,
 		flexDirection: "row",
-		flexWrap: "wrap",
-		gap: spacing.sm,
-		marginTop: spacing.xs,
+		alignItems: "center",
+		justifyContent: "space-between",
+		gap: spacing.md,
+	},
+	mobileCardFooter: { alignItems: "stretch", flexDirection: "column" },
+	footerHint: {
+		flex: 1,
+		fontFamily: typography.family,
+		fontSize: typography.size.xs,
+		lineHeight: 18,
+		color: colors.text.secondary,
 	},
 });

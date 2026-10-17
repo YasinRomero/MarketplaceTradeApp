@@ -1,0 +1,150 @@
+import { prisma } from "../config/prisma.js";
+
+const requestInclude = {
+  usuarioSolicitante: {
+    select: { id: true, nombres: true, apellidos: true, sedeId: true }
+  },
+  productoSolicitado: { include: { imagenes: { orderBy: { orden: "asc" } } } },
+  productoOfrecido: { include: { imagenes: { orderBy: { orden: "asc" } } } },
+  intercambio: { include: { conversacion: true } }
+};
+
+export const ExchangeModel = {
+  getRequest(id) {
+    return prisma.solicitudIntercambio.findUnique({
+      where: { id },
+      include: requestInclude
+    });
+  },
+
+  listRequestsByUser(userId) {
+    return prisma.solicitudIntercambio.findMany({
+      where: {
+        OR: [
+          { usuarioSolicitanteId: userId },
+          { productoSolicitado: { usuarioId: userId } }
+        ]
+      },
+      include: requestInclude,
+      orderBy: { creadoEn: "desc" }
+    });
+  },
+
+  createRequest(data) {
+    return prisma.solicitudIntercambio.create({ data, include: requestInclude });
+  },
+
+  updateRequestStatus(id, estado) {
+    return prisma.solicitudIntercambio.update({
+      where: { id },
+      data: { estado },
+      include: requestInclude
+    });
+  },
+
+  acceptRequest(request) {
+    return prisma.$transaction(async (tx) => {
+      const requestedProduct = await tx.producto.findUnique({ where: { id: request.productoSolicitadoId } });
+      const offeredProduct = await tx.producto.findUnique({ where: { id: request.productoOfrecidoId } });
+
+      await tx.solicitudIntercambio.update({ where: { id: request.id }, data: { estado: "ACEPTADA" } });
+      await tx.producto.updateMany({
+        where: { id: { in: [requestedProduct.id, offeredProduct.id] } },
+        data: { estado: "RESERVADO" }
+      });
+
+      const exchange = await tx.intercambio.create({
+        data: {
+          solicitudIntercambioId: request.id,
+          propietarioId: requestedProduct.usuarioId,
+          solicitanteId: request.usuarioSolicitanteId,
+          sedePropietarioId: requestedProduct.sedeId,
+          sedeSolicitanteId: offeredProduct.sedeId
+        }
+      });
+
+      const conversation = await tx.conversacion.create({ data: { intercambioId: exchange.id } });
+      return { exchange, conversation };
+    });
+  },
+
+  getExchangeByRequest(requestId) {
+    return prisma.intercambio.findUnique({
+      where: { solicitudIntercambioId: requestId },
+      include: { conversacion: true }
+    });
+  },
+
+  getExchange(id) {
+    return prisma.intercambio.findUnique({
+      where: { id },
+      include: { solicitudIntercambio: true, conversacion: true }
+    });
+  },
+
+  cancelExchange(id) {
+    return prisma.$transaction(async (tx) => {
+      const exchange = await tx.intercambio.findUnique({
+        where: { id },
+        include: { solicitudIntercambio: true }
+      });
+
+      const updated = await tx.intercambio.update({
+        where: { id },
+        data: { estado: "CANCELADO", canceladoEn: new Date() }
+      });
+
+      await tx.producto.updateMany({
+        where: {
+          id: {
+            in: [
+              exchange.solicitudIntercambio.productoSolicitadoId,
+              exchange.solicitudIntercambio.productoOfrecidoId
+            ]
+          }
+        },
+        data: { estado: "DISPONIBLE" }
+      });
+
+      return updated;
+    });
+  },
+
+  confirmExchange(id, actor) {
+    return prisma.$transaction(async (tx) => {
+      const exchange = await tx.intercambio.findUnique({
+        where: { id },
+        include: { solicitudIntercambio: true }
+      });
+
+      const data = actor === "PROPIETARIO"
+        ? { confirmacionPropietario: true, confirmadoPropietarioEn: new Date() }
+        : { confirmacionSolicitante: true, confirmadoSolicitanteEn: new Date() };
+
+      const updated = await tx.intercambio.update({ where: { id }, data });
+
+      if (updated.confirmacionPropietario && updated.confirmacionSolicitante) {
+        const finalExchange = await tx.intercambio.update({
+          where: { id },
+          data: { estado: "FINALIZADO", finalizadoEn: new Date() }
+        });
+
+        await tx.producto.updateMany({
+          where: {
+            id: {
+              in: [
+                exchange.solicitudIntercambio.productoSolicitadoId,
+                exchange.solicitudIntercambio.productoOfrecidoId
+              ]
+            }
+          },
+          data: { estado: "INTERCAMBIADO" }
+        });
+
+        return finalExchange;
+      }
+
+      return updated;
+    });
+  }
+};

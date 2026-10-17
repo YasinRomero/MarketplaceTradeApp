@@ -3,21 +3,7 @@ import { z } from "zod";
 export type ApiId = number | string;
 
 export const ApiIdSchema = z.union([z.number(), z.string()]);
-
 export const ProductStatusSchema = z.enum(["DISPONIBLE", "RESERVADO", "INTERCAMBIADO"]);
-
-export const ProductSchema = z.object({
-	id: ApiIdSchema,
-	usuarioId: ApiIdSchema,
-	categoriaId: ApiIdSchema,
-	sedeId: ApiIdSchema,
-	titulo: z.string(),
-	descripcion: z.string(),
-	estado: ProductStatusSchema,
-	estaVisible: z.boolean(),
-	creadoEn: z.string(),
-	actualizadoEn: z.string().nullable(),
-});
 
 export const ProductAttributeSchema = z.object({
 	id: ApiIdSchema,
@@ -33,6 +19,24 @@ export const ProductImageSchema = z.object({
 	url: z.url(),
 	orden: z.number().int().optional(),
 	creadoEn: z.string(),
+});
+
+export const ProductSchema = z.object({
+	id: ApiIdSchema,
+	usuarioId: ApiIdSchema,
+	categoriaId: ApiIdSchema,
+	sedeId: ApiIdSchema,
+	titulo: z.string(),
+	descripcion: z.string(),
+	estado: ProductStatusSchema,
+	estaVisible: z.boolean(),
+	creadoEn: z.string(),
+	actualizadoEn: z.string().nullable(),
+	atributos: z.array(ProductAttributeSchema).optional(),
+	imagenes: z.array(ProductImageSchema).optional(),
+	categoria: z.object({ id: ApiIdSchema, nombre: z.string() }).passthrough().optional(),
+	sede: z.object({ id: ApiIdSchema, nombre: z.string() }).passthrough().optional(),
+	usuario: z.object({ id: ApiIdSchema, nombres: z.string(), apellidos: z.string(), sedeId: ApiIdSchema }).passthrough().optional(),
 });
 
 export const PublicationAttributeSchema = z.object({

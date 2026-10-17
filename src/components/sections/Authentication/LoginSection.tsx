@@ -3,10 +3,9 @@ import { Message } from "@/components/common/Message";
 import { School, VerifiedUser } from "@/components/icons";
 import { ButtonOutline, ButtonRounded } from "@/components/ui/Button";
 import { Api } from "@/lib/api";
-import { createDemoToken } from "@/lib/jwt";
 import { logger } from "@/lib/logger";
 import { FieldErrors, getFieldErrors } from "@/lib/utils";
-import { LoginSchema, UserSchema, UserSessionSchema, UserType } from "@/schemas/auth.schema";
+import { AuthResponseSchema, AuthResponseType, LoginSchema, UserSessionSchema } from "@/schemas/auth.schema";
 import { useAuthStore } from "@/stores/auth.store";
 import { boxShadows, colors, radius, responsive, spacing, typography } from "@/theme";
 import { useRouter } from "expo-router";
@@ -18,7 +17,6 @@ export function LoginSection() {
 	const router = useRouter();
 	const { width } = useWindowDimensions();
 	const isTabletDown = responsive.isTabletDown(width);
-
 	const setSession = useAuthStore((state) => state.setSession);
 	const [correo, setCorreo] = useState("");
 	const [contrasena, setContrasena] = useState("");
@@ -28,11 +26,9 @@ export function LoginSection() {
 
 	const handleLogin = async () => {
 		if (isSubmitting) return;
-
 		setError(null);
 
 		const validation = LoginSchema.safeParse({ correo, contrasena });
-
 		if (!validation.success) {
 			const flattened = z.flattenError(validation.error);
 			setFieldErrors(getFieldErrors(flattened.fieldErrors));
@@ -42,29 +38,15 @@ export function LoginSection() {
 		setFieldErrors({});
 		setIsSubmitting(true);
 
-		logger.info(`Intento de inicio de sesión: ${validation.data.correo}`);
-
 		try {
-			const response = await Api<UserType[]>(`/usuarios?correo=${encodeURIComponent(validation.data.correo)}`);
-			const userResult = response[0] ? UserSchema.safeParse(response[0]) : null;
-			const user = userResult?.success ? userResult.data : null;
-
-			if (!user || user.contrasenaHash !== validation.data.contrasena) {
-				setError("Correo o contraseña incorrectos.");
-				logger.warn(`Inicio de sesión rechazado por credenciales inválidas: ${validation.data.correo}`);
-				return;
-			}
-
-			if (!user.estaActivo) {
-				setError("Tu cuenta institucional está inactiva.");
-				logger.warn(`Inicio de sesión rechazado porque el usuario está inactivo: ${validation.data.correo}`);
-				return;
-			}
-
-			const sessionUser = UserSessionSchema.parse(user);
-			setSession(sessionUser, createDemoToken(sessionUser));
-
-			logger.info(`Usuario inició sesión: ${user.correo}`);
+			const response = await Api<AuthResponseType>("/auth/login", {
+				method: "POST",
+				body: JSON.stringify(validation.data),
+			});
+			const auth = AuthResponseSchema.parse(response);
+			const sessionUser = UserSessionSchema.parse(auth.user);
+			setSession(sessionUser, auth.token);
+			logger.info(`Usuario inició sesión: ${sessionUser.correo}`);
 			router.replace("/marketplace");
 		} catch (loginError) {
 			const message = loginError instanceof Error ? loginError.message : "No se pudo iniciar sesión.";
@@ -81,13 +63,10 @@ export function LoginSection() {
 				<View style={styles.brandIcon}>
 					<School size={28} color={colors.action.primary} />
 				</View>
-
 				<View style={styles.titleBlock}>
 					<Text style={styles.title}>Accede a la comunidad</Text>
 				</View>
-
 				<Text style={styles.description}>Ingresa con tu correo institucional para continuar.</Text>
-
 				<InputWithLabel
 					label="Correo institucional"
 					value={correo}
@@ -100,7 +79,6 @@ export function LoginSection() {
 					keyboardType="email-address"
 					alert={fieldErrors.correo}
 				/>
-
 				<InputWithLabel
 					label="Contraseña"
 					value={contrasena}
@@ -112,21 +90,13 @@ export function LoginSection() {
 					secureTextEntry
 					alert={fieldErrors.contrasena}
 				/>
-
 				{error && <Message title="No se pudo iniciar sesión" message={error} />}
-
 				<ButtonRounded disabled={isSubmitting} onPress={handleLogin} style={styles.providerButton}>
 					{isSubmitting ? "Procesando..." : "Iniciar sesión"}
 				</ButtonRounded>
-
-				<ButtonOutline
-					disabled={isSubmitting}
-					onPress={() => router.push("/auth/register")}
-					style={styles.providerButton}
-				>
+				<ButtonOutline disabled={isSubmitting} onPress={() => router.push("/auth/register")} style={styles.providerButton}>
 					Crear una cuenta
 				</ButtonOutline>
-
 				<Message
 					icon={
 						<View style={styles.messageIcon}>
@@ -143,75 +113,15 @@ export function LoginSection() {
 }
 
 const styles = StyleSheet.create({
-	section: {
-		width: "100%",
-		alignItems: "center",
-		justifyContent: "center",
-		paddingVertical: 96,
-		backgroundColor: colors.background.surface,
-	},
-	card: {
-		width: "100%",
-		maxWidth: 450,
-		padding: 40,
-		gap: spacing.md,
-		alignItems: "center",
-		backgroundColor: colors.background.surface,
-		borderWidth: 1,
-		borderColor: colors.border.default,
-		borderRadius: radius.xl + spacing.sm,
-		boxShadow: boxShadows.default,
-		elevation: 1,
-	},
-	brandIcon: {
-		width: 58,
-		height: 58,
-		alignItems: "center",
-		justifyContent: "center",
-		backgroundColor: colors.card.red.background,
-		borderWidth: 1,
-		borderColor: colors.card.red.transparent,
-		borderRadius: radius.xl,
-	},
-	titleBlock: {
-		paddingTop: spacing.sm,
-	},
-	title: {
-		fontFamily: typography.family,
-		fontSize: 30,
-		lineHeight: 38,
-		fontWeight: typography.weight.bold,
-		textAlign: "center",
-		color: colors.text.primary,
-	},
-	description: {
-		maxWidth: 307,
-		paddingBottom: spacing.sm,
-		fontFamily: typography.family,
-		fontSize: typography.size.base,
-		lineHeight: 20,
-		textAlign: "center",
-		color: colors.text.secondary,
-	},
-	providerButton: {
-		width: "100%",
-	},
-	securityMessage: {
-		width: "100%",
-		padding: spacing.md,
-	},
-	messageIcon: {
-		width: 24,
-		height: 24,
-		alignItems: "center",
-		justifyContent: "center",
-		backgroundColor: colors.card.red.background,
-		borderRadius: radius.md,
-	},
-	mobileSection: {
-		paddingHorizontal: spacing.md,
-	},
-	mobileCard: {
-		paddingHorizontal: spacing.lg,
-	},
+	section: { width: "100%", alignItems: "center", justifyContent: "center", paddingVertical: 96, backgroundColor: colors.background.surface },
+	card: { width: "100%", maxWidth: 450, padding: 40, gap: spacing.md, alignItems: "center", backgroundColor: colors.background.surface, borderWidth: 1, borderColor: colors.border.default, borderRadius: radius.xl + spacing.sm, boxShadow: boxShadows.default, elevation: 1 },
+	brandIcon: { width: 58, height: 58, alignItems: "center", justifyContent: "center", backgroundColor: colors.card.red.background, borderWidth: 1, borderColor: colors.card.red.transparent, borderRadius: radius.xl },
+	titleBlock: { paddingTop: spacing.sm },
+	title: { fontFamily: typography.family, fontSize: 30, lineHeight: 38, fontWeight: typography.weight.bold, textAlign: "center", color: colors.text.primary },
+	description: { maxWidth: 307, paddingBottom: spacing.sm, fontFamily: typography.family, fontSize: typography.size.base, lineHeight: 20, textAlign: "center", color: colors.text.secondary },
+	providerButton: { width: "100%" },
+	securityMessage: { width: "100%", padding: spacing.md },
+	messageIcon: { width: 24, height: 24, alignItems: "center", justifyContent: "center", backgroundColor: colors.card.red.background, borderRadius: radius.md },
+	mobileSection: { paddingHorizontal: spacing.md },
+	mobileCard: { paddingHorizontal: spacing.lg },
 });
