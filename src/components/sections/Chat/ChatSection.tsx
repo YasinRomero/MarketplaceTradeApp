@@ -96,8 +96,10 @@ export function ChatSection({ reference }: ChatSectionProps) {
 					});
 				});
 
-				liveSocket.emit("chat:join", { conversacionId: conversationId }, (response: { ok: boolean; error?: string }) => {
-					if (!response.ok && active) setError(response.error ?? "No se pudo ingresar a la conversación.");
+				liveSocket.on("connect", () => {
+					liveSocket?.emit("chat:join", { conversacionId: conversationId }, (response: { ok: boolean; error?: string }) => {
+						if (!response.ok && active) setError(response.error ?? "No se pudo ingresar a la conversación.");
+					});
 				});
 
 				setSocket(liveSocket);

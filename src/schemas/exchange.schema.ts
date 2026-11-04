@@ -11,6 +11,7 @@ export const ExchangeRequestSchema = z.object({
 	productoSolicitadoId: ApiIdSchema,
 	productoOfrecidoId: ApiIdSchema,
 	estado: ExchangeRequestStatusSchema,
+	prioridad: z.enum(["NORMAL", "CERCANA"]).optional(),
 	creadoEn: z.string(),
 	actualizadoEn: z.string().nullable(),
 });

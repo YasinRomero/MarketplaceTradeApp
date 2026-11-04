@@ -1,4 +1,5 @@
 import { ZodError } from "zod";
+import { logger } from "../utils/logger.js";
 
 export const notFound = (req, _res, next) => {
   const error = new Error(`Ruta no encontrada: ${req.method} ${req.originalUrl}`);
@@ -6,7 +7,8 @@ export const notFound = (req, _res, next) => {
   next(error);
 };
 
-export const errorHandler = (error, _req, res, _next) => {
+export const errorHandler = (error, req, res, _next) => {
+  logger.warn({ event: "http.error", requestId: req.requestId, status: error.status ?? 500, code: error.code ?? error.name }, "Request failed");
   if (error instanceof ZodError) {
     return res.status(400).json({
       message: "Datos inválidos.",

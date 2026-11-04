@@ -4,6 +4,7 @@ import { app } from "./app.js";
 import { env, corsOrigins } from "./config/env.js";
 import { prisma } from "./config/prisma.js";
 import { registerChatSocket } from "./sockets/chat.socket.js";
+import { logger } from "./utils/logger.js";
 
 const server = http.createServer(app);
 
@@ -17,7 +18,7 @@ const io = new SocketServer(server, {
 registerChatSocket(io);
 
 server.listen(env.PORT, () => {
-  console.log(`INTIDO API listening on http://localhost:${env.PORT}`);
+  logger.info({ event: "server.started", port: env.PORT, corsOrigins }, "INTIDO API listening");
 });
 
 const shutdown = async () => {

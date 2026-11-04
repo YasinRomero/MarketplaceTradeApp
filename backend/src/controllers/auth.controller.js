@@ -4,6 +4,7 @@ import { AuthModel } from "../models/auth.model.js";
 import { CatalogModel } from "../models/catalog.model.js";
 import { HttpError } from "../utils/http-error.js";
 import { signAccessToken } from "../utils/jwt.js";
+import { logger } from "../utils/logger.js";
 
 const institutionalEmail = z.string().email().toLowerCase().refine((value) => value.endsWith("@utp.edu.pe"));
 
@@ -83,6 +84,7 @@ export const AuthController = {
         throw new HttpError(403, "Tu cuenta institucional está inactiva.");
       }
 
+      logger.info({ event: "auth.login.success", requestId: req.requestId, userId: user.id, role: user.rol }, "Login succeeded");
       res.json({ user: toPublicUser(user), token: signAccessToken(user) });
     } catch (error) {
       next(error);
