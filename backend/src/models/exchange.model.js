@@ -102,10 +102,9 @@ export const ExchangeModel = {
         include: { solicitudIntercambio: true }
       });
 
-      const updated = await tx.intercambio.update({
-        where: { id },
-        data: { estado: "CANCELADO", canceladoEn: new Date() }
-      });
+      const guard = await tx.intercambio.updateMany({ where: { id, estado: "ACTIVO" }, data: { estado: "CANCELADO", canceladoEn: new Date() } });
+      if (!guard.count) throw new Error("EXCHANGE_ALREADY_CLOSED");
+      const updated = await tx.intercambio.findUnique({ where: { id } });
 
       await tx.producto.updateMany({
         where: {
@@ -134,6 +133,8 @@ export const ExchangeModel = {
         ? { confirmacionPropietario: true, confirmadoPropietarioEn: new Date() }
         : { confirmacionSolicitante: true, confirmadoSolicitanteEn: new Date() };
 
+      if (exchange.estado !== "ACTIVO") throw new Error("EXCHANGE_ALREADY_CLOSED");
+      if (actor === "PROPIETARIO" && exchange.confirmacionPropietario || actor === "SOLICITANTE" && exchange.confirmacionSolicitante) throw new Error("ALREADY_CONFIRMED");
       const updated = await tx.intercambio.update({ where: { id }, data });
 
       if (updated.confirmacionPropietario && updated.confirmacionSolicitante) {

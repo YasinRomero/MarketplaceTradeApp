@@ -51,7 +51,7 @@ export function MarketplaceProductsSection({ products, isLoading, error, style }
 								key={product.id}
 								image={{ uri: product.image?.[0]?.url }}
 								badge={campusNames[String(product.sedeId)] ?? "Sede institucional"}
-								span={categoryNames[String(product.categoriaId)] ?? "General"}
+								span={[categoryNames[String(product.categoriaId)] ?? "General", product.nivelDemanda === "ALTA" ? "Alta demanda" : null, product.destacadoHasta && new Date(product.destacadoHasta) > new Date() ? "Destacado" : null].filter(Boolean).join(" · ")}
 								title={product.titulo}
 								description={product.descripcion}
 								onActionPress={() => handleDetailsProduct(product)}

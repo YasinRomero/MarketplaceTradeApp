@@ -154,6 +154,7 @@ export default function ProfileScreen() {
 							<Text style={styles.email}>{currentUser?.correo}</Text>
 							<View style={styles.badges}>
 								<BadgeBlack>{currentUser?.rol ?? "Usuario"}</BadgeBlack>
+								<BadgeBlack>{currentUser?.nivelParticipacion === "FRECUENTE" ? "Participante frecuente" : "Participante inicial"}</BadgeBlack>
 								<BadgeBlack>
 									{campuses.find((campus) => Number(campus.id) === Number(currentUser?.sedeId))
 										?.nombre ?? `Sede #${currentUser?.sedeId}`}

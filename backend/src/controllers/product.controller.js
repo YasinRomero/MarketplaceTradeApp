@@ -22,7 +22,7 @@ export const ProductController = {
         sedeId: req.query.sedeId ? idSchema.parse(req.query.sedeId) : undefined,
         estado: typeof req.query.estado === "string" ? req.query.estado : undefined,
         estaVisible: req.query.estaVisible === undefined ? undefined : req.query.estaVisible === "true",
-        publicOnly: !req.query.usuarioId && !req.query.estado && req.query.estaVisible === undefined,
+        publicOnly: !req.query.usuarioId,
         search: typeof req.query.search === "string" ? req.query.search.trim() : undefined
       };
       res.json(await ProductModel.list(filters));

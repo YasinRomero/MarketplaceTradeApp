@@ -28,6 +28,7 @@ export const UserSchema = z.object({
 	correo: z.email(),
 	rol: z.string(),
 	estaActivo: z.boolean(),
+	nivelParticipacion: z.enum(["INICIAL", "FRECUENTE"]).optional(),
 	creadoEn: z.string(),
 	actualizadoEn: z.string().optional(),
 	sede: z
