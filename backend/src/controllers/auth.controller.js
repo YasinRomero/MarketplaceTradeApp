@@ -34,6 +34,7 @@ const toPublicUser = (user) => ({
   correo: user.correo,
   rol: user.rol,
   estaActivo: user.estaActivo,
+  nivelParticipacion: user.nivelParticipacion,
   creadoEn: user.creadoEn,
   actualizadoEn: user.actualizadoEn,
   sede: user.sede

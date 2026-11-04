@@ -29,6 +29,7 @@ model Usuario {
   contrasenaHash            String
   rol                       String                 @default("USUARIO")
   estaActivo                Boolean                @default(true)
+  nivelParticipacion        String                 @default("INICIAL")
   creadoEn                  DateTime               @default(now())
   actualizadoEn             DateTime               @updatedAt
   sede                      Sede                   @relation(fields: [sedeId], references: [id])
@@ -58,6 +59,9 @@ model Producto {
   descripcion    String
   estado         String                 @default("DISPONIBLE")
   estaVisible    Boolean                @default(true)
+  nivelDemanda   String                 @default("NORMAL")
+  fechaVencimiento DateTime?
+  destacadoHasta DateTime?
   creadoEn       DateTime               @default(now())
   actualizadoEn  DateTime               @updatedAt
   usuario        Usuario                @relation(fields: [usuarioId], references: [id])
@@ -98,6 +102,7 @@ model SolicitudIntercambio {
   productoSolicitadoId  Int
   productoOfrecidoId    Int
   estado                String       @default("PENDIENTE")
+  prioridad             String       @default("NORMAL")
   creadoEn              DateTime     @default(now())
   actualizadoEn         DateTime     @updatedAt
   usuarioSolicitante    Usuario      @relation("Solicitante", fields: [usuarioSolicitanteId], references: [id])

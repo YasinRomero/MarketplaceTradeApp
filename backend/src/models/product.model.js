@@ -25,11 +25,18 @@ export const ProductModel = {
     if (filters.sedeId) where.sedeId = filters.sedeId;
     if (filters.estado) where.estado = filters.estado;
     if (filters.estaVisible !== undefined) where.estaVisible = filters.estaVisible;
+    if (filters.publicOnly) {
+      where.estaVisible = true;
+      where.estado = "DISPONIBLE";
+      where.usuario = { estaActivo: true };
+      where.AND = [{ OR: [{ fechaVencimiento: null }, { fechaVencimiento: { gt: new Date() } }] }];
+    }
     if (filters.search) {
-      where.OR = [
+      const searchConditions = [
         { titulo: { contains: filters.search, mode: "insensitive" } },
         { descripcion: { contains: filters.search, mode: "insensitive" } }
       ];
+      where.AND = [...(where.AND ?? []), { OR: searchConditions }];
     }
 
     return prisma.producto.findMany({
@@ -50,6 +57,7 @@ export const ProductModel = {
     return prisma.producto.create({
       data: {
         ...data,
+        destacadoHasta: imagenes.length >= 3 ? new Date(Date.now() + 604800000) : null,
         atributos: {
           create: atributos.map((item) => ({
             nombre: item.nombre,
@@ -69,6 +77,7 @@ export const ProductModel = {
 
   update(id, data, atributos, imagenes) {
     return prisma.$transaction(async (tx) => {
+      const previous = await tx.producto.findUnique({ where: { id }, include: { imagenes: true } });
       await tx.productoAtributo.deleteMany({ where: { productoId: id } });
       await tx.productoImagen.deleteMany({ where: { productoId: id } });
 
@@ -76,6 +85,7 @@ export const ProductModel = {
         where: { id },
         data: {
           ...data,
+          destacadoHasta: imagenes.length < 3 ? null : (previous.imagenes.length >= 3 ? previous.destacadoHasta : new Date(Date.now() + 604800000)),
           atributos: {
             create: atributos.map((item) => ({
               nombre: item.nombre,

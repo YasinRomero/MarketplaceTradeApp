@@ -22,6 +22,7 @@ export const ProductController = {
         sedeId: req.query.sedeId ? idSchema.parse(req.query.sedeId) : undefined,
         estado: typeof req.query.estado === "string" ? req.query.estado : undefined,
         estaVisible: req.query.estaVisible === undefined ? undefined : req.query.estaVisible === "true",
+        publicOnly: !req.query.usuarioId && !req.query.estado && req.query.estaVisible === undefined,
         search: typeof req.query.search === "string" ? req.query.search.trim() : undefined
       };
       res.json(await ProductModel.list(filters));
@@ -46,13 +47,15 @@ export const ProductController = {
       const category = await CatalogModel.getCategory(data.categoriaId);
       if (!category || !category.estaActivo) throw new HttpError(400, "Selecciona una categoría activa.");
 
+      const days = category.nombre.toLowerCase() === "libros" ? 60 : 30;
       const product = await ProductModel.create(
         {
           usuarioId: req.auth.userId,
           categoriaId: data.categoriaId,
           sedeId: req.user.sedeId,
           titulo: data.titulo,
-          descripcion: data.descripcion
+          descripcion: data.descripcion,
+          fechaVencimiento: new Date(Date.now() + days * 86400000)
         },
         data.atributos,
         data.imagenes
@@ -75,6 +78,7 @@ export const ProductController = {
       const category = await CatalogModel.getCategory(data.categoriaId);
       if (!category || !category.estaActivo) throw new HttpError(400, "Selecciona una categoría activa.");
 
+      if (current.estado !== "DISPONIBLE") throw new HttpError(409, "No puedes editar productos reservados.");
       const product = await ProductModel.update(
         id,
         {
@@ -98,6 +102,7 @@ export const ProductController = {
       const current = await ProductModel.get(id);
       if (!current) throw new HttpError(404, "Producto no encontrado.");
       if (current.usuarioId !== req.auth.userId) throw new HttpError(403, "No puedes ocultar esta publicación.");
+      if (current.estado !== "DISPONIBLE") throw new HttpError(409, "No puedes ocultar productos reservados.");
       res.json(await ProductModel.hide(id));
     } catch (error) {
       next(error);

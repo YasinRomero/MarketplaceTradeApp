@@ -45,6 +45,8 @@ export const ExchangeController = {
       if (!requestedProduct || !offeredProduct) throw new HttpError(404, "Uno de los productos no existe.");
       if (requestedProduct.usuarioId === req.auth.userId) throw new HttpError(400, "No puedes solicitar tu propio producto.");
       if (offeredProduct.usuarioId !== req.auth.userId) throw new HttpError(403, "El producto ofrecido no te pertenece.");
+      if (!requestedProduct.estaVisible || !offeredProduct.estaVisible || [requestedProduct, offeredProduct].some(p => p.fechaVencimiento && new Date(p.fechaVencimiento) <= new Date())) throw new HttpError(409, "Publicación oculta o vencida.");
+      if (!requestedProduct.usuario.estaActivo || !offeredProduct.usuario.estaActivo) throw new HttpError(409, "Usuario inactivo.");
       if (requestedProduct.estado !== "DISPONIBLE" || offeredProduct.estado !== "DISPONIBLE") {
         throw new HttpError(409, "Ambos productos deben estar disponibles.");
       }
@@ -52,7 +54,8 @@ export const ExchangeController = {
       res.status(201).json(await ExchangeModel.createRequest({
         usuarioSolicitanteId: req.auth.userId,
         productoSolicitadoId: requestedProduct.id,
-        productoOfrecidoId: offeredProduct.id
+        productoOfrecidoId: offeredProduct.id,
+        prioridad: req.user.sedeId === requestedProduct.sedeId ? "CERCANA" : "NORMAL"
       }));
     } catch (error) {
       next(error);
