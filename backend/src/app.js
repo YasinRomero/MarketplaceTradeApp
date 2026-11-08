@@ -16,7 +16,9 @@ app.use(
       if (!origin || corsOrigins.includes(origin)) return callback(null, true);
       callback(new Error("Origen no permitido por CORS."));
     },
-    credentials: true
+    credentials: true,
+    // HTTP: Permitir la correlación del frontend con los logs de Pino.
+    exposedHeaders: ["X-Request-ID"]
   })
 );
 app.use(express.json({ limit: "1mb" }));
