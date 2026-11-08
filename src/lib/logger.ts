@@ -1,8 +1,19 @@
-const formatError = (error: unknown) => (error instanceof Error ? error.message : String(error));
+import { consoleTransport, logger as reactNativeLogger } from "react-native-logs";
 
-export const logger = {
-	info: (message: string) => console.info(`[INTIDO] ${message}`),
-	warn: (message: string) => console.warn(`[INTIDO] ${message}`),
-	error: (message: string, error?: unknown) =>
-		console.error(`[INTIDO] ${message}${error === undefined ? "" : `: ${formatError(error)}`}`),
-};
+// Logger especializado para Expo Web y React Native.
+export const logger = reactNativeLogger.createLogger({
+  severity: process.env.NODE_ENV === "production" ? "warn" : "debug",
+  transport: consoleTransport,
+  transportOptions: {
+    colors: {
+      debug: "grey",
+      info: "blueBright",
+      warn: "yellowBright",
+      error: "redBright"
+    }
+  },
+  async: true,
+  dateFormat: "time",
+  printLevel: true,
+  printDate: true
+});
