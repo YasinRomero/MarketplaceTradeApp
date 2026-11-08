@@ -5,8 +5,9 @@ const monthKey = (date) => date.toISOString().slice(0, 7);
 export const MetricsModel = {
   async publicationsSeries(months = 6) {
     const since = new Date();
-    since.setUTCMonth(since.getUTCMonth() - (months - 1));
+    // F-26/F-27: Alinear el rango al primer día UTC antes de retroceder meses.
     since.setUTCDate(1);
+    since.setUTCMonth(since.getUTCMonth() - (months - 1));
     since.setUTCHours(0, 0, 0, 0);
 
     const rows = await prisma.producto.findMany({
@@ -23,8 +24,9 @@ export const MetricsModel = {
 
   async finalizedExchangesSeries(months = 6) {
     const since = new Date();
-    since.setUTCMonth(since.getUTCMonth() - (months - 1));
+    // F-26/F-27: Alinear el rango al primer día UTC antes de retroceder meses.
     since.setUTCDate(1);
+    since.setUTCMonth(since.getUTCMonth() - (months - 1));
     since.setUTCHours(0, 0, 0, 0);
 
     const rows = await prisma.intercambio.findMany({

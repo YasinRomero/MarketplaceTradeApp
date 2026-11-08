@@ -141,6 +141,12 @@ export function Header() {
 											>
 												<Text style={styles.menuItemText}>Usuarios</Text>
 											</Pressable>
+											<Pressable
+												onPress={() => handleNavigate("/admin/metrics")}
+												style={styles.menuItemAdmin}
+											>
+												<Text style={styles.menuItemText}>Métricas de negocio</Text>
+											</Pressable>
 										</>
 									)}
 
