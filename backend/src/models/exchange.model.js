@@ -1,4 +1,6 @@
 import { prisma } from "../config/prisma.js";
+import { HttpError } from "../utils/http-error.js";
+import { getPendingRequestCapacity } from "../utils/participation-rule.js";
 
 const requestInclude = {
   usuarioSolicitante: {
@@ -30,8 +32,30 @@ export const ExchangeModel = {
     });
   },
 
+  // RN-03: Consulta del cupo de solicitudes pendientes por nivel.
+  async pendingRequestCapacity(userId) {
+    const [user, pendientes] = await Promise.all([
+      prisma.usuario.findUnique({ where: { id: userId }, select: { nivelParticipacion: true } }),
+      prisma.solicitudIntercambio.count({ where: { usuarioSolicitanteId: userId, estado: "PENDIENTE" } })
+    ]);
+    if (!user) throw new HttpError(404, "Usuario no encontrado.");
+    return getPendingRequestCapacity(user.nivelParticipacion, pendientes);
+  },
+
   createRequest(data) {
     return prisma.$transaction(async tx => {
+      // RN-03: Validación atómica del límite de solicitudes concurrentes.
+      const [user] = await tx.$queryRaw`SELECT "nivelParticipacion" FROM "Usuario" WHERE "id" = ${data.usuarioSolicitanteId} FOR UPDATE`;
+      if (!user) throw new HttpError(404, "Usuario no encontrado.");
+
+      const pendientes = await tx.solicitudIntercambio.count({
+        where: { usuarioSolicitanteId: data.usuarioSolicitanteId, estado: "PENDIENTE" }
+      });
+      const cupo = getPendingRequestCapacity(user.nivelParticipacion, pendientes);
+      if (cupo.disponibles === 0) {
+        throw new HttpError(409, `Alcanzaste el límite de ${cupo.limite} solicitudes pendientes para tu nivel ${cupo.nivelParticipacion}. Retira una solicitud o espera que se resuelva.`);
+      }
+
       const request = await tx.solicitudIntercambio.create({ data, include: requestInclude });
       await this.refreshDemand(tx, data.productoSolicitadoId);
       return request;
@@ -155,6 +179,7 @@ export const ExchangeModel = {
           data: { estado: "INTERCAMBIADO" }
         });
 
+        // RN-03: Ascenso a FRECUENTE tras el tercer intercambio finalizado.
         for (const id of [exchange.propietarioId, exchange.solicitanteId]) {
           const n = await tx.intercambio.count({ where: { estado: "FINALIZADO", OR: [{ propietarioId: id }, { solicitanteId: id }] } });
           await tx.usuario.update({ where: { id }, data: { nivelParticipacion: n >= 3 ? "FRECUENTE" : "INICIAL" } });

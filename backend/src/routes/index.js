@@ -56,6 +56,8 @@ apiRouter.put("/productos/:id", requireAuth, ProductController.update);
 apiRouter.patch("/productos/:id/ocultar", requireAuth, ProductController.hide);
 
 apiRouter.get("/solicitudes", requireAuth, ExchangeController.listMine);
+// RN-03: Consulta del límite de propuestas antes del envío.
+apiRouter.get("/solicitudes/cupo", requireAuth, ExchangeController.pendingRequestCapacity);
 apiRouter.get("/solicitudes/:id", requireAuth, ExchangeController.getRequest);
 apiRouter.post("/solicitudes", requireAuth, ExchangeController.createRequest);
 apiRouter.patch("/solicitudes/:id/estado", requireAuth, ExchangeController.updateRequestStatus);

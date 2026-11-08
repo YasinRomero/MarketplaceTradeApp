@@ -34,6 +34,15 @@ export const ExchangeController = {
     }
   },
 
+  // RN-03: Exposición del cupo vigente para el solicitante.
+  async pendingRequestCapacity(req, res, next) {
+    try {
+      res.json(await ExchangeModel.pendingRequestCapacity(req.auth.userId));
+    } catch (error) {
+      next(error);
+    }
+  },
+
   async createRequest(req, res, next) {
     try {
       const data = requestSchema.parse(req.body);

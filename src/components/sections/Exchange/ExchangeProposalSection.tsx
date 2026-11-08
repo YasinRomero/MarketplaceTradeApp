@@ -12,6 +12,13 @@ import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { StyleProp, StyleSheet, Text, useWindowDimensions, View, ViewStyle } from "react-native";
 
+interface PendingRequestCapacity {
+	nivelParticipacion: "INICIAL" | "FRECUENTE";
+	pendientes: number;
+	limite: number;
+	disponibles: number;
+}
+
 interface ExchangeProposalSectionProps {
 	productId?: string;
 	style?: StyleProp<ViewStyle>;
@@ -24,6 +31,7 @@ export function ExchangeProposalSection({ productId, style }: ExchangeProposalSe
 	const currentUser = useAuthStore((state) => state.currentUser);
 	const [targetProduct, setTargetProduct] = useState<ProductType | null>(null);
 	const [myProducts, setMyProducts] = useState<ProductType[]>([]);
+	const [pendingCapacity, setPendingCapacity] = useState<PendingRequestCapacity | null>(null);
 	const [offeredProductId, setOfferedProductId] = useState<number | null>(null);
 	const [isLoading, setIsLoading] = useState(true);
 	const [isSubmitting, setIsSubmitting] = useState(false);
@@ -41,9 +49,11 @@ export function ExchangeProposalSection({ productId, style }: ExchangeProposalSe
 			setIsLoading(true);
 			setError(null);
 			try {
-				const [targetResponse, ownedResponse] = await Promise.all([
+				// RN-03: Consulta del cupo actualizado antes de proponer.
+				const [targetResponse, ownedResponse, capacityResponse] = await Promise.all([
 					Api<ProductType>(`/productos/${encodeURIComponent(productId)}`),
 					Api<unknown[]>(`/productos?usuarioId=${encodeURIComponent(String(currentUser.id))}&estado=DISPONIBLE&estaVisible=true`),
+					Api<PendingRequestCapacity>("/solicitudes/cupo"),
 				]);
 				const target = ProductSchema.parse(targetResponse);
 				const ownedProducts = ownedResponse.map((item) => ProductSchema.parse(item));
@@ -56,6 +66,7 @@ export function ExchangeProposalSection({ productId, style }: ExchangeProposalSe
 				if (isActive) {
 					setTargetProduct(target);
 					setMyProducts(ownedProducts);
+					setPendingCapacity(capacityResponse);
 				}
 			} catch (loadError) {
 				const message = loadError instanceof Error ? loadError.message : "No se pudo preparar el intercambio.";
@@ -72,6 +83,8 @@ export function ExchangeProposalSection({ productId, style }: ExchangeProposalSe
 		};
 	}, [currentUser, productId]);
 
+	// RN-03: Bloqueo visual al completar el máximo de solicitudes pendientes.
+	const hasReachedLimit = pendingCapacity !== null && pendingCapacity.disponibles === 0;
 	const options = useMemo(() => myProducts.map((product) => `${product.titulo} (#${product.id})`), [myProducts]);
 	const selectedProduct = useMemo(
 		() => myProducts.find((product) => Number(product.id) === offeredProductId) ?? null,
@@ -84,7 +97,7 @@ export function ExchangeProposalSection({ productId, style }: ExchangeProposalSe
 	};
 
 	const submit = async () => {
-		if (!targetProduct || !offeredProductId || isSubmitting) return;
+		if (!targetProduct || !offeredProductId || isSubmitting || hasReachedLimit) return;
 		setIsSubmitting(true);
 		setError(null);
 		setSuccess(null);
@@ -122,6 +135,12 @@ export function ExchangeProposalSection({ productId, style }: ExchangeProposalSe
 		<View style={[styles.section, isTabletDown && styles.mobileSection, style]}>
 			<View style={styles.container}>
 				<HeaderSections size="2xl" title="Proponer intercambio" description="Elige uno de tus productos disponibles para enviarlo como propuesta." />
+				{pendingCapacity && (
+					<Text style={styles.detail}>Solicitudes pendientes: {pendingCapacity.pendientes} de {pendingCapacity.limite} (nivel {pendingCapacity.nivelParticipacion}).</Text>
+				)}
+				{hasReachedLimit && (
+					<Message title="Límite de solicitudes alcanzado" message="Retira una solicitud pendiente o espera que se resuelva antes de enviar otra." />
+				)}
 				{error && <Message title="No se pudo enviar la solicitud" message={error} />}
 				{success && <Message title="Solicitud enviada" message={success} />}
 				<View style={[styles.columns, isTabletDown && styles.mobileColumns]}>
@@ -146,7 +165,7 @@ export function ExchangeProposalSection({ productId, style }: ExchangeProposalSe
 							<Message title="No tienes productos disponibles" message="Publica un producto para poder proponer el intercambio." />
 						)}
 						<View style={styles.actions}>
-							<ButtonRounded disabled={!offeredProductId || isSubmitting} onPress={() => void submit()}>
+							<ButtonRounded disabled={!offeredProductId || isSubmitting || hasReachedLimit} onPress={() => void submit()}>
 								{isSubmitting ? "Enviando..." : "Enviar solicitud"}
 							</ButtonRounded>
 							<ButtonOutline disabled={isSubmitting} onPress={() => router.back()}>Cancelar</ButtonOutline>
