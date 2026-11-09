@@ -1,9 +1,8 @@
 import { useAuthStore } from "@/stores/auth.store";
 import { logger } from "@/lib/logger";
+import { API_URL } from "@/lib/api-config";
 
-// Each deployment supplies the real backend origin (e.g. http://BACKEND_VM_IP:3001).
-export const API_ORIGIN = (process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3001").replace(/\/$/, "").replace(/\/api$/, "");
-const API_URL = `${API_ORIGIN}/api`;
+export { API_ORIGIN } from "@/lib/api-config";
 
 export async function Api<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = useAuthStore.getState().token;
@@ -33,6 +32,11 @@ export async function Api<T>(path: string, options: RequestInit = {}): Promise<T
     logger.info(result);
   } else {
     logger.warn(result);
+    // AUTH: Clear only the session whose Bearer token was rejected.
+    if (response.status === 401 && token && path !== "/auth/login" && path !== "/auth/register" &&
+        useAuthStore.getState().token === token) {
+      useAuthStore.getState().clearSession();
+    }
     const body = await response.json().catch(() => ({}));
     throw new Error(body.message ?? `HTTP ${response.status} en ${path}`);
   }

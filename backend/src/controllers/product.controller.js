@@ -27,13 +27,16 @@ const validateElectronicsPhotos = (name, images) => {
 export const ProductController = {
   async list(req, res, next) {
     try {
+      const usuarioId = req.query.usuarioId ? idSchema.parse(req.query.usuarioId) : undefined;
+      // AUTH: Only the authenticated owner can request private product listings.
+      const isOwnListing = usuarioId !== undefined && req.auth?.userId === usuarioId;
       const filters = {
-        usuarioId: req.query.usuarioId ? idSchema.parse(req.query.usuarioId) : undefined,
+        usuarioId,
         categoriaId: req.query.categoriaId ? idSchema.parse(req.query.categoriaId) : undefined,
         sedeId: req.query.sedeId ? idSchema.parse(req.query.sedeId) : undefined,
         estado: typeof req.query.estado === "string" ? req.query.estado : undefined,
         estaVisible: req.query.estaVisible === undefined ? undefined : req.query.estaVisible === "true",
-        publicOnly: !req.query.usuarioId,
+        publicOnly: !isOwnListing,
         search: typeof req.query.search === "string" ? req.query.search.trim() : undefined
       };
       res.json(await ProductModel.list(filters));
@@ -46,6 +49,11 @@ export const ProductController = {
     try {
       const product = await ProductModel.get(idSchema.parse(req.params.id));
       if (!product) throw new HttpError(404, "Producto no encontrado.");
+      // AUTH: Hidden products and products of inactive users are private to their owner.
+      const isOwner = req.auth?.userId === product.usuarioId;
+      if (!isOwner && (!product.estaVisible || !product.usuario.estaActivo)) {
+        throw new HttpError(404, "Producto no encontrado.");
+      }
       res.json(product);
     } catch (error) {
       next(error);
