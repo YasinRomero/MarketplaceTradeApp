@@ -1,9 +1,9 @@
 # VM B: solo frontend Expo Web compilado y servido por Nginx.
-# Uso: docker compose --env-file .env -f compose.vm-b.yml up --build -d
+# Uso (dentro de frontend/): docker compose up --build -d
 services:
   frontend:
     build:
-      context: ./frontend
+      context: .
       args:
         # Esta URL debe ser accesible desde el NAVEGADOR, no un hostname Docker.
         EXPO_PUBLIC_API_URL: ${EXPO_PUBLIC_API_URL:?Configura la URL de VM A en .env}

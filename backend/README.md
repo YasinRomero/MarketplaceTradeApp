@@ -1,81 +1,65 @@
-# INTIDO Backend
+# INTIDO — Backend y PostgreSQL (VM A)
 
-API de INTIDO para el curso de Desarrollo de Aplicaciones Móviles.
+Esta carpeta es autónoma: contiene API Express/Socket.IO, esquema Prisma,
+PostgreSQL por Docker Compose y la inicialización de la base de datos.
+**No inicia ni compila el frontend**.
 
-## Stack
-
-- Node.js + Express.js
-- PostgreSQL + Prisma ORM
-- JWT
-- Socket.IO
-- Arquitectura MVC
-- Variables preparadas para Cloudflare R2, sin integración activa
-
-## Arquitectura
-
-```text
-src/
-  config/        Configuración de entorno y base de datos
-  controllers/   Entrada HTTP y respuestas
-  middlewares/   Autenticación, autorización y errores
-  models/        Acceso a datos y operaciones persistentes
-  routes/        Definición de endpoints
-  sockets/       Chat en tiempo real
-  utils/         Utilidades compartidas
-prisma/
-  schema.prisma  Modelo relacional
-```
-
-## Puesta en marcha
+## Ejecutar en VM A
 
 ```bash
 cd backend
 cp .env.example .env
-npm install
-npm run prisma:generate
-npm run prisma:migrate -- --name init
-npm run prisma:seed
-npm run dev
+# Editar POSTGRES_PASSWORD, JWT_SECRET, CORS_ORIGINS
+docker compose up --build -d
+docker compose ps
+docker compose logs -f backend
 ```
 
-## API principal
+La API quedará disponible en `http://IP_VM_A:3001/api/health`.
 
-- `POST /api/auth/register`
-- `POST /api/auth/login`
-- `GET/PATCH /api/auth/me`
-- `GET /api/productos`
-- `POST /api/productos`
-- `PUT /api/productos/:id`
-- `PATCH /api/productos/:id/ocultar`
-- `GET/POST /api/solicitudes`
-- `PATCH /api/solicitudes/:id/estado`
-- `PATCH /api/intercambios/:id/cancelar`
-- `PATCH /api/intercambios/:id/confirmar`
-- `GET /api/conversaciones/:id`
-- `GET /api/metricas/publicaciones`
-- `GET /api/metricas/intercambios-finalizados`
-- `GET /api/health`
+Configura `CORS_ORIGINS=http://IP_VM_B:8081` con el origen exacto desde el
+que se visita el frontend. Para HTTPS, configura el origen HTTPS.
+El navegador necesita conexión al 3001/TCP de VM A para REST y WebSockets.
+PostgreSQL permanece en la red interna de Docker: **no exponer 5432**.
 
-## WebSocket
+## Servicios
 
-Autenticación por `auth.token` con el mismo JWT de la API.
+- `db`: PostgreSQL 16; datos en el volumen persistente `pgdata`.
+- `db-init`: `prisma db push` una vez listo PostgreSQL.
+- `backend`: Express + Prisma + Socket.IO, puerto 3001.
 
-Eventos:
+El esquema se sincroniza con `prisma db push` porque no hay migraciones
+versionadas en la rama. Recomendado solo para una BD nueva de demo;
+nunca ejecutar sobre una base de datos de producción con información real
+sin copia de seguridad y migraciones revisadas.
 
-- `chat:join`
-- `chat:send`
-- `chat:message`
+## Datos de demostración (opcional)
 
-## Cloudflare R2
+```bash
+docker compose run --rm backend node prisma/seed.js
+```
 
-Las variables de R2 están declaradas en `.env.example`, pero no existe conexión ni cliente S3/R2 en esta versión. Esto permite completar la integración más adelante sin mezclarla con el backend presentado para móviles.
+El seed crea usuarios de demostración con contraseña conocida. No usar
+en producción. El seed **no se ejecuta automáticamente**.
 
-## Datos de demostración
+## Comprobación de la rúbrica
 
-Después de ejecutar el seed, las cuentas de demostración usan la contraseña `Demo1234`:
+```bash
+hostname
+ip -br a
+docker compose ps
+docker compose logs -f backend
+```
 
-- `ana@utp.edu.pe`
-- `luis@utp.edu.pe`
-- `admin@utp.edu.pe`
+En el navegador del frontend (VM B), abre Network y busca una solicitud a
+`http://IP_VM_A:3001/api/productos`. Comprueba su `X-Request-ID` con los
+logs de Pino en VM A. Demuestra JWT y autorización por roles, los mensajes
+Socket.IO y las consultas PostgreSQL; las dos métricas de negocio usan
+datos reales del backend y se visualizan desde el panel de administración.
 
-La cuenta `admin@utp.edu.pe` tiene el rol `ADMINISTRADOR`.
+## Seguridad y persistencia
+
+- Establece secretos reales en `.env` y nunca súbelos a Git.
+- No uses `docker compose down -v` si deseas conservar PostgreSQL.
+- El puerto 3001 debe ser accesible desde el navegador que usará la demo.
+- Cloudflare R2 solo tiene variables preparadas, sin cliente activo.

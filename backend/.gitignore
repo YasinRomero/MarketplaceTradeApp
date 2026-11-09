@@ -1,0 +1,9 @@
+# Solo backend en VM A
+.env
+.env.*
+!.env.example
+node_modules/
+npm-debug.log*
+coverage/
+*.log
+.DS_Store
