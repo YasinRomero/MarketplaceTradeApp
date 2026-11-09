@@ -143,7 +143,7 @@ export function ProductDetailSection({
 				)}
 				{proposalMessage && <Message title="No se puede crear la solicitud" message={proposalMessage} />}
 				<View style={[styles.columns, isTabletDown && styles.mobileColumns]}>
-					<View style={styles.mainColumn}>
+					<View style={[styles.mainColumn, isTabletDown && styles.mobileMainColumn]}>
 						<MediaViewerCard images={productImages} videos={[]} onZoomPress={onZoomPress} />
 						<TechnicalSpecsCard
 							specs={
@@ -186,13 +186,14 @@ export function ProductDetailSection({
 
 const styles = StyleSheet.create({
 	section: { width: "100%", paddingTop: spacing.xl, paddingHorizontal: spacing["2xl"], paddingBottom: spacing["2xl"], backgroundColor: colors.background.page },
-	mobileSection: { paddingTop: spacing.lg, paddingHorizontal: spacing.lg },
+	mobileSection: { paddingTop: spacing.lg, paddingHorizontal: spacing.md, paddingBottom: spacing.xl },
 	content: { width: "100%", maxWidth: 1232, alignSelf: "center", gap: spacing.lg },
 	columns: { width: "100%", flexDirection: "row", alignItems: "flex-start", gap: spacing["2xl"] },
-	mobileColumns: { flexDirection: "column" },
+	mobileColumns: { flexDirection: "column", alignItems: "stretch" },
 	mainColumn: { flex: 1, minWidth: 0, gap: spacing.xl },
+	mobileMainColumn: { width: "100%", maxWidth: "100%", flex: 0, alignSelf: "stretch", gap: spacing.lg },
 	sideColumn: { width: 390, maxWidth: "100%", gap: spacing.xl },
-	mobileSideColumn: { width: "100%" },
+	mobileSideColumn: { width: "100%", maxWidth: "100%", alignSelf: "stretch", gap: spacing.lg },
 	message: { padding: spacing["2xl"], textAlign: "center" },
 	messageContainer: { padding: spacing["2xl"] },
 });
