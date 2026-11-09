@@ -60,6 +60,7 @@ apiRouter.get("/productos/:id", optionalAuth, ProductController.get);
 apiRouter.post("/productos", requireAuth, ProductController.create);
 apiRouter.put("/productos/:id", requireAuth, ProductController.update);
 apiRouter.patch("/productos/:id/ocultar", requireAuth, ProductController.hide);
+apiRouter.patch("/productos/:id/mostrar", requireAuth, ProductController.show);
 
 apiRouter.get("/solicitudes", requireAuth, ExchangeController.listMine);
 // RN-03: Consulta del límite de propuestas antes del envío.
