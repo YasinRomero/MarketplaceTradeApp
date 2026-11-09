@@ -6,6 +6,8 @@ import { ProductController } from "../controllers/product.controller.js";
 import { ExchangeController } from "../controllers/exchange.controller.js";
 import { ChatController } from "../controllers/chat.controller.js";
 import { MetricsController } from "../controllers/metrics.controller.js";
+import { ImageController } from "../controllers/image.controller.js";
+import { uploadImage } from "../middlewares/image-upload.middleware.js";
 import { optionalAuth, requireAuth, requireRole } from "../middlewares/auth.middleware.js";
 
 export const apiRouter = Router();
@@ -50,6 +52,9 @@ apiRouter.patch("/usuarios/:id", requireAuth, CatalogController.updateUser);
 apiRouter.patch("/usuarios/:id/estado", requireAuth, requireRole("ADMINISTRADOR"), CatalogController.updateUserStatus);
 
 // AUTH: Public catalogue with JWT-aware ownership checks for hidden products.
+apiRouter.post("/imagenes", requireAuth, uploadImage, ImageController.upload);
+apiRouter.get("/imagenes/:filename", ImageController.get);
+
 apiRouter.get("/productos", optionalAuth, ProductController.list);
 apiRouter.get("/productos/:id", optionalAuth, ProductController.get);
 apiRouter.post("/productos", requireAuth, ProductController.create);
