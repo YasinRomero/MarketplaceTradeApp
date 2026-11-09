@@ -8,9 +8,9 @@ import { Api } from "@/lib/api";
 import { useAuthStore } from "@/stores/auth.store";
 import { colors, radius, responsive, spacing, typography } from "@/theme";
 import { Image } from "expo-image";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 
 interface RequestProductImage {
 	id: number;
@@ -38,6 +38,7 @@ interface ExchangeRequest {
 	productoSolicitadoId: number;
 	productoOfrecidoId: number;
 	estado: string;
+	prioridad?: "CERCANA" | "NORMAL";
 	creadoEn: string;
 	usuarioSolicitante?: RequestUser;
 	productoSolicitado: RequestProduct;
@@ -46,11 +47,19 @@ interface ExchangeRequest {
 }
 
 type RequestTabId = "enviadas" | "recibidas";
+type RequestFilter = "TODAS" | "PENDIENTE" | "ACTIVO" | "FINALIZADO";
 type StatusTone = "green" | "yellow" | "red" | "blue" | "purple";
 
 const requestTabs: { id: RequestTabId; label: string }[] = [
 	{ id: "enviadas", label: "Enviadas" },
 	{ id: "recibidas", label: "Recibidas" },
+];
+
+const requestFilters: { id: RequestFilter; label: string }[] = [
+	{ id: "TODAS", label: "Todas" },
+	{ id: "PENDIENTE", label: "Pendientes" },
+	{ id: "ACTIVO", label: "En coordinación" },
+	{ id: "FINALIZADO", label: "Finalizados" },
 ];
 
 const statusConfig: Record<string, { label: string; tone: StatusTone }> = {
@@ -110,6 +119,7 @@ function ProductPreview({ label, product }: { label: string; product: RequestPro
 
 export default function RequestsScreen() {
 	const router = useRouter();
+	const params = useLocalSearchParams<{ buscar?: string }>();
 	const { width } = useWindowDimensions();
 	const isTabletDown = responsive.isTabletDown(width);
 	const currentUser = useAuthStore((state) => state.currentUser);
@@ -119,11 +129,17 @@ export default function RequestsScreen() {
 	const [isLoading, setIsLoading] = useState(false);
 	const [isRefreshing, setIsRefreshing] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	const [selectedTab, setSelectedTab] = useState<RequestTabId>("enviadas");
+	const [selectedTab, setSelectedTab] = useState<RequestTabId>("recibidas");
+	const [selectedFilter, setSelectedFilter] = useState<RequestFilter>("PENDIENTE");
+	const [search, setSearch] = useState(typeof params.buscar === "string" ? params.buscar : "");
 
 	useEffect(() => {
 		if (isHydrated && !isAuthenticated) router.replace("/auth");
 	}, [isAuthenticated, isHydrated, router]);
+
+	useEffect(() => {
+		if (typeof params.buscar === "string") setSearch(params.buscar);
+	}, [params.buscar]);
 
 	const loadRequests = useCallback(
 		async (refresh = false) => {
@@ -146,8 +162,9 @@ export default function RequestsScreen() {
 		void loadRequests();
 	}, [loadRequests]);
 
-	const visibleRequests = useMemo(() => {
+	const tabRequests = useMemo(() => {
 		if (!currentUser) return [];
+
 		return requests.filter((request) =>
 			selectedTab === "enviadas"
 				? request.usuarioSolicitanteId === Number(currentUser.id)
@@ -155,12 +172,39 @@ export default function RequestsScreen() {
 		);
 	}, [currentUser, requests, selectedTab]);
 
-	const summary = useMemo(() => {
-		const pending = visibleRequests.filter((request) => request.estado === "PENDIENTE").length;
-		const active = visibleRequests.filter((request) => request.intercambio?.estado === "ACTIVO").length;
-		const completed = visibleRequests.filter((request) => request.intercambio?.estado === "FINALIZADO").length;
-		return { pending, active, completed };
-	}, [visibleRequests]);
+	const summary = useMemo(
+		() => ({
+			pending: tabRequests.filter((request) => request.estado === "PENDIENTE").length,
+			active: tabRequests.filter((request) => request.intercambio?.estado === "ACTIVO").length,
+			completed: tabRequests.filter((request) => request.intercambio?.estado === "FINALIZADO").length,
+		}),
+		[tabRequests],
+	);
+
+	const visibleRequests = useMemo(() => {
+		const query = search.trim().toLocaleLowerCase();
+
+		return tabRequests
+			.filter((request) => {
+				const status = request.intercambio?.estado ?? request.estado;
+				if (selectedFilter !== "TODAS" && status !== selectedFilter) return false;
+				if (!query) return true;
+
+				const requester = `${request.usuarioSolicitante?.nombres ?? ""} ${request.usuarioSolicitante?.apellidos ?? ""}`;
+				return [request.productoSolicitado.titulo, request.productoOfrecido.titulo, requester].some(
+					(value) => value.toLocaleLowerCase().includes(query),
+				);
+			})
+			.sort((a, b) => {
+				if (selectedFilter === "PENDIENTE") {
+					const priorityA = a.prioridad === "CERCANA" ? 0 : 1;
+					const priorityB = b.prioridad === "CERCANA" ? 0 : 1;
+					if (priorityA !== priorityB) return priorityA - priorityB;
+				}
+
+				return new Date(b.creadoEn).getTime() - new Date(a.creadoEn).getTime();
+			});
+	}, [tabRequests, selectedFilter, search]);
 
 	if (!isHydrated || !isAuthenticated || !currentUser) return null;
 
@@ -192,18 +236,39 @@ export default function RequestsScreen() {
 						onChange={(id) => setSelectedTab(id as RequestTabId)}
 					/>
 
-					<View style={styles.summaryRow}>
-						<View style={styles.summaryCard}>
-							<Text style={styles.summaryNumber}>{summary.pending}</Text>
-							<Text style={styles.summaryLabel}>Pendientes</Text>
-						</View>
-						<View style={styles.summaryCard}>
-							<Text style={styles.summaryNumber}>{summary.active}</Text>
-							<Text style={styles.summaryLabel}>En coordinación</Text>
-						</View>
-						<View style={styles.summaryCard}>
-							<Text style={styles.summaryNumber}>{summary.completed}</Text>
-							<Text style={styles.summaryLabel}>Finalizados</Text>
+					<View style={styles.filters}>
+						<TextInput
+							value={search}
+							onChangeText={setSearch}
+							placeholder="Buscar por producto o estudiante"
+							placeholderTextColor={colors.text.muted}
+							accessibilityLabel="Buscar solicitudes"
+							style={styles.searchInput}
+						/>
+
+						<View style={styles.filterRow}>
+							{requestFilters.map((filter) => {
+								const count = filter.id === "TODAS"
+									? tabRequests.length
+									: filter.id === "PENDIENTE"
+										? summary.pending
+										: filter.id === "ACTIVO" ? summary.active : summary.completed;
+								const active = selectedFilter === filter.id;
+
+								return (
+									<Pressable
+										key={filter.id}
+										onPress={() => setSelectedFilter(filter.id)}
+										accessibilityRole="button"
+										accessibilityState={{ selected: active }}
+										style={[styles.filterChip, active && styles.filterChipActive]}
+									>
+										<Text style={[styles.filterText, active && styles.filterTextActive]}>
+											{filter.label} ({count})
+										</Text>
+									</Pressable>
+								);
+							})}
 						</View>
 					</View>
 
@@ -213,15 +278,11 @@ export default function RequestsScreen() {
 					{error && !isLoading && <Message title="No se pudieron cargar las solicitudes" message={error} />}
 					{!isLoading && !error && visibleRequests.length === 0 && (
 						<Message
-							title={
-								selectedTab === "enviadas"
-									? "Aún no enviaste solicitudes"
-									: "Aún no recibiste solicitudes"
-							}
+							title={tabRequests.length === 0 ? "Aún no hay solicitudes" : "Sin resultados"}
 							message={
-								selectedTab === "enviadas"
-									? "Explora el marketplace y propón un intercambio cuando encuentres un producto que te interese."
-									: "Las propuestas que otros usuarios hagan por tus productos aparecerán aquí."
+								tabRequests.length === 0
+									? "Las solicitudes de esta sección aparecerán aquí."
+									: "Prueba otro estado o cambia el texto de búsqueda."
 							}
 						/>
 					)}
@@ -246,7 +307,16 @@ export default function RequestsScreen() {
 													· {formatDate(request.creadoEn)}
 												</Text>
 											</View>
-											<StatusPill status={displayStatus} />
+											<View style={styles.badges}>
+												<StatusPill status={displayStatus} />
+												{selectedTab === "recibidas" && request.estado === "PENDIENTE" && request.prioridad && (
+													<View style={[styles.priorityPill, request.prioridad === "CERCANA" && styles.priorityPillNear]}>
+														<Text style={[styles.priorityText, request.prioridad === "CERCANA" && styles.priorityTextNear]}>
+															{request.prioridad === "CERCANA" ? "CERCANA · Misma sede" : "NORMAL · Otra sede"}
+														</Text>
+													</View>
+												)}
+											</View>
 										</View>
 
 										<View style={[styles.exchangeFlow, isTabletDown && styles.mobileExchangeFlow]}>
@@ -297,30 +367,40 @@ const styles = StyleSheet.create({
 	section: { width: "100%", padding: spacing["2xl"], backgroundColor: colors.background.page },
 	mobileSection: { padding: spacing.lg },
 	container: { width: "100%", maxWidth: 1232, alignSelf: "center", gap: spacing.lg },
-	summaryRow: { width: "100%", flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
-	summaryCard: {
-		flexGrow: 1,
-		flexBasis: 150,
-		minWidth: 130,
-		paddingVertical: spacing.lg,
-		paddingHorizontal: spacing.xl,
-		backgroundColor: colors.background.surface,
+	filters: { width: "100%", gap: spacing.md },
+	searchInput: {
+		width: "100%",
+		paddingVertical: spacing.md,
+		paddingHorizontal: spacing.lg,
 		borderWidth: 1,
 		borderColor: colors.border.default,
-		borderRadius: radius.xl,
-	},
-	summaryNumber: {
-		fontFamily: typography.family,
-		fontSize: typography.size.xl,
-		fontWeight: typography.weight.bold,
+		borderRadius: radius.lg,
+		backgroundColor: colors.background.surface,
 		color: colors.text.primary,
-	},
-	summaryLabel: {
-		marginTop: spacing.xs,
 		fontFamily: typography.family,
 		fontSize: typography.size.sm,
-		color: colors.text.secondary,
 	},
+	filterRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+	filterChip: {
+		paddingVertical: spacing.sm,
+		paddingHorizontal: spacing.md,
+		borderWidth: 1,
+		borderColor: colors.border.default,
+		borderRadius: radius.full,
+		backgroundColor: colors.background.surface,
+	},
+	filterChipActive: {
+		backgroundColor: colors.action.primary,
+		borderColor: colors.action.primary,
+	},
+	filterText: {
+		fontFamily: typography.family,
+		fontSize: typography.size.sm,
+		fontWeight: typography.weight.semibold,
+		color: colors.text.primary,
+	},
+	filterTextActive: { color: colors.action.primaryForeground },
+
 	list: { width: "100%", flexDirection: "row", flexWrap: "wrap", alignItems: "stretch", gap: spacing.lg },
 	card: {
 		flexGrow: 1,
@@ -342,6 +422,21 @@ const styles = StyleSheet.create({
 		gap: spacing.md,
 	},
 	cardHeaderText: { flex: 1, gap: spacing.xs },
+	badges: { alignItems: "flex-end", gap: spacing.xs },
+	priorityPill: {
+		paddingVertical: 6,
+		paddingHorizontal: 10,
+		borderRadius: radius.full,
+		backgroundColor: colors.background.subtle,
+	},
+	priorityPillNear: { backgroundColor: colors.card.blue.background },
+	priorityText: {
+		fontFamily: typography.family,
+		fontSize: typography.size.xs,
+		fontWeight: typography.weight.bold,
+		color: colors.text.secondary,
+	},
+	priorityTextNear: { color: colors.card.blue.foreground },
 	requestNumber: {
 		fontFamily: typography.family,
 		fontSize: typography.size.md,
