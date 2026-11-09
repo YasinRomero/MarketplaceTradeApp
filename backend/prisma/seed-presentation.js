@@ -99,16 +99,36 @@ async function main(){
  await prod("electro","sofia","Electrónica","RN05 Audífonos tres fotografías");
  await prod("bag1","sofia","Accesorios","RN05 Mochila una fotografía");
  // Un intercambio activo de CHAT, más otros dos independientes para confirmar/cancelar.
- async function active(key,owner,asker,chat=false){
-  await prod(key+"t",owner,"Libros",key.toUpperCase()+" Libro reservado",{state:"RESERVADO"});
-  await prod(key+"o",asker,"Accesorios",key.toUpperCase()+" Accesorio reservado",{state:"RESERVADO"});
-  const r=await req(key+"r",asker,key+"t",key+"o",{estado:"ACEPTADA"});
-  return db.intercambio.create({data:{solicitudIntercambioId:r.id,propietarioId:U[owner].id,solicitanteId:U[asker].id,
-   sedePropietarioId:U[owner].sedeId,sedeSolicitanteId:U[asker].sedeId,estado:"ACTIVO",
-   conversacion:{create:chat?{mensajes:{create:[
-     {autorId:U[owner].id,contenido:"Hola, ¿coordinamos el intercambio?"},
-     {autorId:U[asker].id,contenido:"Claro, conversamos por aquí."}
-   ]}}:{}}}},include:{conversacion:true}});
+ async function active(key, owner, asker, chat = false) {
+   await prod(key + "t", owner, "Libros", key.toUpperCase() + " Libro reservado", {state:"RESERVADO"});
+   await prod(key + "o", asker, "Accesorios", key.toUpperCase() + " Accesorio reservado", {state:"RESERVADO"});
+   const request = await req(key + "r", asker, key + "t", key + "o", {estado:"ACEPTADA"});
+
+   // Crear por separado simplifica la persistencia y evita objetos anidados ambiguos.
+   const exchange = await db.intercambio.create({
+     data: {
+       solicitudIntercambioId: request.id,
+       propietarioId: U[owner].id,
+       solicitanteId: U[asker].id,
+       sedePropietarioId: U[owner].sedeId,
+       sedeSolicitanteId: U[asker].sedeId,
+       estado: "ACTIVO"
+     }
+   });
+   const conversation = await db.conversacion.create({
+     data: {intercambioId: exchange.id}
+   });
+
+   if (chat) {
+     await db.mensaje.createMany({
+       data: [
+         {conversacionId: conversation.id, autorId: U[owner].id, contenido:"Hola, ¿coordinamos el intercambio?"},
+         {conversacionId: conversation.id, autorId: U[asker].id, contenido:"Claro, conversamos por aquí."}
+       ]
+     });
+   }
+
+   return {...exchange, conversacion: conversation};
  }
  const chat=await active("chat","pedro","valeria",true);
  const cancel=await active("cancelar","luis","pedro");
