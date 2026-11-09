@@ -19,6 +19,7 @@ export const ImageController = {
     if (!/^[0-9a-f-]{36}\.(jpg|png|webp|gif)$/.test(filename)) {
       return next(new HttpError(404, "Imagen no encontrada."));
     }
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
     res.sendFile(filename, { root: bucketDirectory, maxAge: "1y", immutable: true }, (error) => {
       if (error) next(error);
     });
