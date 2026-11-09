@@ -119,6 +119,7 @@ function MetricRow({ icon, label, value, valueStyle }: MetricRowProps) {
 const styles = StyleSheet.create({
 	card: {
 		width: "100%",
+		minWidth: 0,
 		maxWidth: 390,
 		minHeight: 356,
 		padding: spacing.xl,
