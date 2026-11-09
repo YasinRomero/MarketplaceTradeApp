@@ -29,7 +29,7 @@ cp frontend/.env.example frontend/.env
 
 Editar `backend/.env` con `POSTGRES_PASSWORD` y `JWT_SECRET` únicos de la demo y el origen **exacto** `CORS_ORIGINS=http://localhost:8081`. Establecer `EXPO_PUBLIC_API_URL=http://localhost:3001` en `frontend/.env`.
 
-**Importante:** usar un PostgreSQL Docker nuevo/exclusivo para estos ensayos. No ejecutar el seed en BD compartida. El seed restablece los registros de ensayo y se niega a hacerlo si existen cuentas ajenas a las 11 direcciones de demostración. Si anteriormente se ejecutó el seed básico `prisma/seed.js` y existen `ana@utp.edu.pe`, `admin@utp.edu.pe` u otras cuentas ajenas, la protección detendrá la carga: no borres tus datos; usa un entorno de BD de ensayo independiente.
+**Importante:** usar un PostgreSQL Docker nuevo/exclusivo para estos ensayos. No ejecutar el seed en BD compartida. El seed restablece los registros de ensayo y se niega a hacerlo si existen cuentas ajenas a las 11 direcciones de demostración. Si ya registraste cuentas adicionales durante los ensayos, la protección puede detener el seed: no borres datos útiles; utiliza una base de ensayo exclusiva y descartable.
 
 **Terminal 1 — Backend y base**:
 
@@ -44,10 +44,10 @@ curl http://localhost:3001/api/health
 
 ```bash
 cd backend
-docker compose run --rm -e INTIDO_DEMO_SEED=YES backend node prisma/seed-presentation.js
+docker compose run --rm -e INTIDO_DEMO_SEED=YES backend node prisma/seed.js
 ```
 
-La contraseña descartable por defecto es `Demo1234`. El seed se ejecuta ANTES de la exposición y no se vuelve a ejecutar durante los 13 minutos. El seed imprime los IDs de los productos y del chat; anótalos en los enlaces previos al ensayo.
+La contraseña descartable por defecto es `Demo1234`. El seed se ejecuta ANTES de la exposición y no se vuelve a ejecutar durante los 13 minutos. El seed imprime los IDs de los productos y del chat; anótalos en los enlaces previos al ensayo. RN-01 a RN-05 quedan **a uno o pocos clics** de activar la regla; no deben pre-ejecutarse en la exposición.
 
 **Terminal 3 — Frontend:**
 
@@ -84,11 +84,13 @@ Correo = `nombre@utp.edu.pe`; contraseña en todas las cuentas = `Demo1234` salv
 
 | RN | Dónde entrar | Acción mínima que demuestra la regla |
 |---|---|---|
-| RN-01 Prioridad | `carlos`, Solicitudes → Recibidas | Comparar propuestas CERCANA (Ana) y NORMAL (Luis) del libro de lógica, presentando primero la CERCANA |
-| RN-02 Demanda | La calculadora RN02 de Carlos comienza NORMAL con 2 pendientes. **Sofía** tiene lista su mochila | Sofía ofrece la **RN02 Mochila Sofía** por la calculadora; actualizar Marketplace: cambia a **Alta demanda** (3 solicitudes) |
-| RN-03 Nivel | `inicial` vs `maria`, Perfil/Proponer | INICIAL 2/2 (bloquea propuesta); FRECUENTE 2/5 (permite crear una tercera) |
-| RN-04 Misma categoría | `mateo`, producto RN04 Libro solo misma categoría | La mochila no figura como oferta válida, el libro sí; comparar con libro sin restricción |
-| RN-05 Electrónica | `sofia`, Publicar producto | Intentar Electrónica con 1 foto → mensaje de 2 faltantes; comparar con publicación válida de 3 fotos |
+| RN | Estado antes de iniciar | Acción durante la exposición | Resultado visible |
+|---|---|---|---|
+| **RN-01 · Sede cercana** | Carlos tiene el libro RN01 y una propuesta NORMAL de Luis; Ana tiene el cuaderno listo | Ana ofrece su cuaderno por el libro; Carlos actualiza Recibidas → Pendientes y busca RN01 | La nueva solicitud figura primero con **SEDE CERCANA** |
+| **RN-02 · Demanda** | Calculadora de Carlos con **2 solicitudes pendientes**, demanda NORMAL. Sofía tiene preparada su mochila | Sofía ofrece su mochila por la calculadora; actualizar Marketplace | El producto pasa a **Alta demanda** al completar 3 pendientes; **no aceptar** la propuesta |
+| **RN-03 · Cupo** | Elena tiene **1 de 2 pendientes**, dos productos propios y un segundo destino disponible. María tiene **2 de 5** | Elena propone su segunda oferta → pasa a **2/2**; abrir un tercer destino → botón bloqueado. Mostrar María **2/5** como caso permitido | El intento adicional se impide cuando se alcanza el cupo; el frecuente conserva mayor límite |
+| **RN-04 · Misma categoría** | Luis tiene un libro RN04 **sin restricción**; Mateo tiene libro y mochila disponibles | Mateo abre la propuesta y ve ambas opciones; Luis edita su libro, activa **Solo misma categoría** y guarda; Mateo recarga | Ahora **solo el libro** de Mateo puede ofrecerse; la mochila deja de aparecer |
+| **RN-05 · Fotos Electrónica** | Sofía tiene los audífonos RN05 con **3 URL de imágenes** | Editar los audífonos, quitar dos imágenes e intentar guardar; luego volver a agregar las dos URL y guardar | Error «faltan 2 fotografías» con 1 imagen; guardado permitido con 3 imágenes |
 
 **Mantener separados** el chat activo `pedro` + `valeria` de los intercambios precargados para cancelar/confirmar. Para repetir un ensayo con los mismos estados iniciales, vuelve a ejecutar el seed **solamente en la BD descartable de ensayo**; no lo ejecutes durante la presentación.
 
