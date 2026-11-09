@@ -100,11 +100,31 @@ export const ProductModel = {
     });
   },
 
-  hide(id) {
-    return prisma.producto.update({
-      where: { id },
-      data: { estaVisible: false },
-      include: includeDetails
+  async hasFinalizedExchange(id) {
+    const count = await prisma.intercambio.count({
+      where: {
+        estado: "FINALIZADO",
+        solicitudIntercambio: {
+          is: {
+            OR: [
+              { productoSolicitadoId: id },
+              { productoOfrecidoId: id }
+            ]
+          }
+        }
+      }
     });
+    return count > 0;
+  },
+
+  async setVisibility(id, estaVisible) {
+    const result = await prisma.producto.updateMany({
+      where: { id, estado: "DISPONIBLE" },
+      data: { estaVisible }
+    });
+    if (!result.count) {
+      throw new Error("PRODUCT_NOT_AVAILABLE");
+    }
+    return this.get(id);
   }
 };
