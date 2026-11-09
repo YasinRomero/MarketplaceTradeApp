@@ -56,7 +56,9 @@ export function ExchangeProposalSection({ productId, style }: ExchangeProposalSe
 					Api<PendingRequestCapacity>("/solicitudes/cupo"),
 				]);
 				const target = ProductSchema.parse(targetResponse);
-				const ownedProducts = ownedResponse.map((item) => ProductSchema.parse(item));
+				const ownedProducts = ownedResponse.map((item) => ProductSchema.parse(item))
+					// RN-04: Filtrar productos ofrecibles según la categoría requerida.
+					.filter((product) => !target.soloMismaCategoria || Number(product.categoriaId) === Number(target.categoriaId));
 				if (!target.estaVisible || target.estado !== "DISPONIBLE") {
 					throw new Error("Este producto ya no está disponible para intercambio.");
 				}
@@ -135,6 +137,8 @@ export function ExchangeProposalSection({ productId, style }: ExchangeProposalSe
 		<View style={[styles.section, isTabletDown && styles.mobileSection, style]}>
 			<View style={styles.container}>
 				<HeaderSections size="2xl" title="Proponer intercambio" description="Elige uno de tus productos disponibles para enviarlo como propuesta." />
+				{/* RN-04: Informar la preferencia del dueño antes de enviar. */}
+				{targetProduct.soloMismaCategoria && <Message title="Solo misma categoría" message="El dueño solo recibe propuestas con artículos de la misma categoría." />}
 				{pendingCapacity && (
 					<Text style={styles.detail}>Solicitudes pendientes: {pendingCapacity.pendientes} de {pendingCapacity.limite} (nivel {pendingCapacity.nivelParticipacion}).</Text>
 				)}
@@ -162,7 +166,7 @@ export function ExchangeProposalSection({ productId, style }: ExchangeProposalSe
 								onChange={handleSelection}
 							/>
 						) : (
-							<Message title="No tienes productos disponibles" message="Publica un producto para poder proponer el intercambio." />
+							<Message title="No tienes productos compatibles" message={targetProduct.soloMismaCategoria ? "Necesitas un producto disponible de la misma categoría." : "Publica un producto disponible para poder proponer el intercambio."} />
 						)}
 						<View style={styles.actions}>
 							<ButtonRounded disabled={!offeredProductId || isSubmitting || hasReachedLimit} onPress={() => void submit()}>

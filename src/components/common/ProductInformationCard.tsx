@@ -8,7 +8,7 @@ import { ButtonOutline, ButtonRounded } from "@/components/ui/Button";
 import { ApiId } from "@/schemas/product.schema";
 import { colors, radius, responsive, spacing } from "@/theme";
 import { useState } from "react";
-import { Image, StyleProp, StyleSheet, Text, useWindowDimensions, View, ViewStyle } from "react-native";
+import { Image, StyleProp, StyleSheet, Switch, Text, useWindowDimensions, View, ViewStyle } from "react-native";
 
 export interface PublicationCategory {
 	id: ApiId;
@@ -21,6 +21,7 @@ export interface ProductInformation {
 	categoriaId: ApiId | "";
 	atributos: { nombre: string; valor: string }[];
 	imagenes: string[];
+	soloMismaCategoria: boolean;
 }
 
 export interface ProductInformationCardProps {
@@ -46,6 +47,9 @@ export function ProductInformationCard({
 	const isTabletDown = responsive.isTabletDown(width);
 	const [visibleImages, setVisibleImages] = useState<Record<number, boolean>>({});
 	const selectedCategory = categories.find((category) => String(category.id) === String(value.categoriaId))?.nombre;
+	// RN-05: Calcular fotografías faltantes para Electrónica.
+	const isElectronics = selectedCategory?.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase() === "electronica";
+	const missingPhotos = Math.max(0, 3 - value.imagenes.filter((url) => url.trim()).length);
 
 	const updateAttribute = (index: number, field: "nombre" | "valor", fieldValue: string) => {
 		onChange({
@@ -94,6 +98,15 @@ export function ProductInformationCard({
 				}}
 				disabled={disabled || categories.length === 0}
 			/>
+
+			{/* RN-04: Opción Solo misma categoría en publicaciones. */}
+			<View style={styles.preferenceRow}>
+				<View style={styles.preferenceText}>
+					<Text style={styles.preferenceTitle}>Solo misma categoría</Text>
+					<Text style={styles.preferenceHint}>Recibir únicamente propuestas de artículos de esta categoría.</Text>
+				</View>
+				<Switch accessibilityLabel="Solo misma categoría" value={value.soloMismaCategoria} disabled={disabled} onValueChange={(soloMismaCategoria) => onChange({ ...value, soloMismaCategoria })} />
+			</View>
 
 			{campusName && (
 				<Message
@@ -202,6 +215,9 @@ export function ProductInformationCard({
 				>
 					Agregar imagen
 				</ButtonOutline>
+				{isElectronics && missingPhotos > 0 && (
+					<Message title="Fotografías para Electrónica" message={`Faltan ${missingPhotos} fotografía${missingPhotos === 1 ? "" : "s"} para guardar la publicación.`} />
+				)}
 			</View>
 		</View>
 	);
@@ -230,6 +246,10 @@ const styles = StyleSheet.create({
 		minWidth: 0,
 	},
 
+	preferenceRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md },
+	preferenceText: { flex: 1, gap: spacing.xs },
+	preferenceTitle: { fontSize: 15, color: colors.text.primary, fontWeight: "600" },
+	preferenceHint: { fontSize: 12, color: colors.text.secondary },
 	descriptionInput: {
 		height: 108,
 	},

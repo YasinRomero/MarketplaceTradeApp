@@ -54,11 +54,15 @@ export const ExchangeController = {
       if (!requestedProduct || !offeredProduct) throw new HttpError(404, "Uno de los productos no existe.");
       if (requestedProduct.usuarioId === req.auth.userId) throw new HttpError(400, "No puedes solicitar tu propio producto.");
       if (offeredProduct.usuarioId !== req.auth.userId) throw new HttpError(403, "El producto ofrecido no te pertenece.");
-      // RN-04: Bloquear propuestas sobre publicaciones vencidas.
-      if (!requestedProduct.estaVisible || !offeredProduct.estaVisible || [requestedProduct, offeredProduct].some(p => p.fechaVencimiento && new Date(p.fechaVencimiento) <= new Date())) throw new HttpError(409, "Publicación oculta o vencida.");
+      if (!requestedProduct.estaVisible || !offeredProduct.estaVisible) throw new HttpError(409, "Publicación oculta.");
       if (!requestedProduct.usuario.estaActivo || !offeredProduct.usuario.estaActivo) throw new HttpError(409, "Usuario inactivo.");
       if (requestedProduct.estado !== "DISPONIBLE" || offeredProduct.estado !== "DISPONIBLE") {
         throw new HttpError(409, "Ambos productos deben estar disponibles.");
+      }
+
+      // RN-04: Restringir las ofertas cuando el dueño activa Solo misma categoría.
+      if (requestedProduct.soloMismaCategoria && requestedProduct.categoriaId !== offeredProduct.categoriaId) {
+        throw new HttpError(409, "El dueño solo acepta propuestas de la misma categoría.");
       }
 
       // RN-01: Prioridad por coincidencia de sede.

@@ -34,6 +34,7 @@ const emptyForm: ProductInformation = {
 	categoriaId: "",
 	atributos: [{ nombre: "", valor: "" }],
 	imagenes: [""],
+	soloMismaCategoria: false,
 };
 
 export function PublishProductSection({ productId, style }: PublishProductSectionProps) {
@@ -86,6 +87,7 @@ export function PublishProductSection({ productId, style }: PublishProductSectio
 					titulo: loadedProduct.titulo,
 					descripcion: loadedProduct.descripcion,
 					categoriaId: loadedProduct.categoriaId,
+					soloMismaCategoria: loadedProduct.soloMismaCategoria,
 					atributos:
 						loadedProduct.atributos && loadedProduct.atributos.length > 0
 							? loadedProduct.atributos.map((attribute) => ({ nombre: attribute.nombre, valor: attribute.valor }))
@@ -134,6 +136,14 @@ export function PublishProductSection({ productId, style }: PublishProductSectio
 				.filter((attribute) => attribute.nombre && attribute.valor),
 			imagenes: form.imagenes.map((image) => image.trim()).filter(Boolean),
 		};
+		// RN-05: Bloquear publicación electrónica con menos de tres fotos.
+		const categoryName = categories.find((item) => String(item.id) === String(sanitizedForm.categoriaId))?.nombre;
+		const isElectronics = categoryName?.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase() === "electronica";
+		if (isElectronics && sanitizedForm.imagenes.length < 3) {
+			const missing = 3 - sanitizedForm.imagenes.length;
+			setError(`Para Electrónica faltan ${missing} fotografía${missing === 1 ? "" : "s"}. Agrega tres antes de guardar.`);
+			return;
+		}
 		const validation = PublicationFormSchema.safeParse(sanitizedForm);
 
 		if (!validation.success) {

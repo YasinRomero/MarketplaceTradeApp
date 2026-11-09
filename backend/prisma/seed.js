@@ -24,6 +24,13 @@ const main = async () => {
     create: { nombre: "Tecnología", descripcion: "Equipos y accesorios tecnológicos." }
   });
 
+  // RN-05: Categoría especial para la demostración de tres imágenes.
+  await prisma.categoria.upsert({
+    where: { nombre: "Electrónica" },
+    update: { descripcion: "Dispositivos electrónicos.", estaActivo: true },
+    create: { nombre: "Electrónica", descripcion: "Dispositivos electrónicos." }
+  });
+
   const libros = await prisma.categoria.upsert({
     where: { nombre: "Libros" },
     update: { descripcion: "Libros y material académico.", estaActivo: true },

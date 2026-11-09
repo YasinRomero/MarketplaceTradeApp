@@ -9,9 +9,20 @@ const productSchema = z.object({
   categoriaId: z.coerce.number().int().positive(),
   titulo: z.string().trim().min(3),
   descripcion: z.string().trim().min(10),
+  soloMismaCategoria: z.boolean().default(false),
   atributos: z.array(attributeSchema).default([]),
   imagenes: z.array(z.string().url()).default([])
 });
+
+// RN-05: Identificar la categoría Electrónica.
+const isElectronicsCategory = (name) => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase() === "electronica";
+
+// RN-05: Exigir tres imágenes e informar cuántas faltan.
+const validateElectronicsPhotos = (name, images) => {
+  if (!isElectronicsCategory(name) || images.length >= 3) return;
+  const missing = 3 - images.length;
+  throw new HttpError(400, `Para Electrónica faltan ${missing} fotografía${missing === 1 ? "" : "s"}. Agrega tres antes de guardar.`);
+};
 
 export const ProductController = {
   async list(req, res, next) {
@@ -47,8 +58,8 @@ export const ProductController = {
       const category = await CatalogModel.getCategory(data.categoriaId);
       if (!category || !category.estaActivo) throw new HttpError(400, "Selecciona una categoría activa.");
 
-      // RN-04: Vigencia especial de 60 días para Libros.
-      const days = category.nombre.toLowerCase() === "libros" ? 60 : 30;
+      // RN-05: Validación al publicar un producto de Electrónica.
+      validateElectronicsPhotos(category.nombre, data.imagenes);
       const product = await ProductModel.create(
         {
           usuarioId: req.auth.userId,
@@ -56,7 +67,8 @@ export const ProductController = {
           sedeId: req.user.sedeId,
           titulo: data.titulo,
           descripcion: data.descripcion,
-          fechaVencimiento: new Date(Date.now() + days * 86400000)
+          // RN-04: Persistir preferencia Solo misma categoría.
+          soloMismaCategoria: data.soloMismaCategoria
         },
         data.atributos,
         data.imagenes
@@ -80,12 +92,16 @@ export const ProductController = {
       if (!category || !category.estaActivo) throw new HttpError(400, "Selecciona una categoría activa.");
 
       if (current.estado !== "DISPONIBLE") throw new HttpError(409, "No puedes editar productos reservados.");
+      // RN-05: Validación al editar un producto de Electrónica.
+      validateElectronicsPhotos(category.nombre, data.imagenes);
       const product = await ProductModel.update(
         id,
         {
           categoriaId: data.categoriaId,
           titulo: data.titulo,
-          descripcion: data.descripcion
+          descripcion: data.descripcion,
+          // RN-04: Actualizar preferencia Solo misma categoría.
+          soloMismaCategoria: data.soloMismaCategoria
         },
         data.atributos,
         data.imagenes

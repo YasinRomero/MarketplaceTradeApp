@@ -60,8 +60,8 @@ model Producto {
   estado         String                 @default("DISPONIBLE")
   estaVisible    Boolean                @default(true)
   nivelDemanda   String                 @default("NORMAL")
-  fechaVencimiento DateTime?
-  destacadoHasta DateTime?
+  // RN-04: Preferencia por intercambios de la misma categoría.
+  soloMismaCategoria Boolean              @default(false)
   creadoEn       DateTime               @default(now())
   actualizadoEn  DateTime               @updatedAt
   usuario        Usuario                @relation(fields: [usuarioId], references: [id])

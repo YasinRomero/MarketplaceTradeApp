@@ -31,8 +31,7 @@ export const ProductSchema = z.object({
 	estado: ProductStatusSchema,
 	estaVisible: z.boolean(),
 	nivelDemanda: z.enum(["NORMAL", "ALTA"]).optional(),
-	fechaVencimiento: z.string().nullable().optional(),
-	destacadoHasta: z.string().nullable().optional(),
+	soloMismaCategoria: z.boolean().default(false),
 	creadoEn: z.string(),
 	actualizadoEn: z.string().nullable(),
 	atributos: z.array(ProductAttributeSchema).optional(),
@@ -58,6 +57,8 @@ export const PublicationFormSchema = z.object({
 		.refine((value) => Number.isInteger(value) && value > 0, {
 			message: "Selecciona una categoría activa.",
 		}),
+	// RN-04: Preferencia de categoría seleccionada al publicar o editar.
+	soloMismaCategoria: z.boolean().default(false),
 	atributos: z.array(PublicationAttributeSchema).optional().default([]),
 	imagenes: z.array(z.string().trim().url("Ingresa una URL de imagen válida.")).optional().default([]),
 });

@@ -47,13 +47,12 @@ export function MarketplaceProductsSection({ products, isLoading, error, style }
 				{!isLoading && !error && products.length > 0 && (
 					<View style={[styles.productsGrid, isMobileDown && styles.mobileProductsGrid]}>
 						{/* RN-02: Mostrar la etiqueta de demanda ALTA. */}
-						{/* RN-05: Mostrar DESTACADO mientras siga vigente. */}
 						{products.map((product) => (
 							<CardProduct
 								key={product.id}
 								image={{ uri: product.image?.[0]?.url }}
 								badge={campusNames[String(product.sedeId)] ?? "Sede institucional"}
-								span={[categoryNames[String(product.categoriaId)] ?? "General", product.nivelDemanda === "ALTA" ? "Alta demanda" : null, product.destacadoHasta && new Date(product.destacadoHasta) > new Date() ? "Destacado" : null].filter(Boolean).join(" · ")}
+								span={[categoryNames[String(product.categoriaId)] ?? "General", product.nivelDemanda === "ALTA" ? "Alta demanda" : null, null].filter(Boolean).join(" · ")}
 								title={product.titulo}
 								description={product.descripcion}
 								onActionPress={() => handleDetailsProduct(product)}

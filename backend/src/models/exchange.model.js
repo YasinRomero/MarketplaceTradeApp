@@ -82,6 +82,10 @@ export const ExchangeModel = {
       const offeredProduct = await tx.producto.findUnique({ where: { id: request.productoOfrecidoId } });
 
       if (!requestedProduct || !offeredProduct || requestedProduct.estado !== "DISPONIBLE" || offeredProduct.estado !== "DISPONIBLE") throw new Error("PRODUCT_UNAVAILABLE");
+      // RN-04: Validar la preferencia vigente al aceptar una propuesta.
+      if (requestedProduct.soloMismaCategoria && requestedProduct.categoriaId !== offeredProduct.categoriaId) {
+        throw new HttpError(409, "Esta publicación solo acepta productos de la misma categoría.");
+      }
       const result = await tx.solicitudIntercambio.updateMany({ where: { id: request.id, estado: "PENDIENTE" }, data: { estado: "ACEPTADA" } });
       if (!result.count) throw new Error("REQUEST_PROCESSED");
       await tx.solicitudIntercambio.updateMany({ where: { id: { not: request.id }, estado: "PENDIENTE", OR: [{ productoSolicitadoId: { in: [requestedProduct.id, offeredProduct.id] } }, { productoOfrecidoId: { in: [requestedProduct.id, offeredProduct.id] } }] }, data: { estado: "RECHAZADA" } });
