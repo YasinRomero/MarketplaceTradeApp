@@ -1,43 +1,125 @@
-# INTIDO · Sustentación versión AULA (actualizada)
-**Los 13 minutos son SOLO punto 1 (4 puntos) + punto 2 (8 puntos), NO el punto 3 oral (8 puntos).** El profesor puede evaluar oralmente a cualquier integrante después del cronómetro.
+# INTIDO · ENSAYO LOCAL Y SUSTENTACIÓN
 
-**Punto 2 es la prioridad**. Las dos VMs y las cuentas deben estar disponibles mucho antes de entrar al aula: **no ejecutar scripts, instalar, compilar ni sembrar durante la exposición**. Los scripts `ops/*.sh` son exclusivamente preparación previa, y no hace falta llevarlos físicamente si todo está funcionando.
+## Qué se evidencia
 
-## Minutaje (desde «adelante»)
-| Tiempo | Responsable | Evidencia |
+**13 minutos = punto 1 (4 pts) + punto 2 (8 pts)**. El punto 3 (preguntas de evaluación técnica oral, 8 pts) es independiente y el profesor puede preguntarle a cualquier integrante.
+
+- **5 RN (RN-01…RN-05)**: exclusivamente mediante las interfaces, un caso normal y otro especial para cada regla.
+- **27 funcionalidades (F-01…F-27)**: mediante las interfaces y cambios visibles en sus estados.
+- **Full Stack**: navegador → API Express/Prisma → PostgreSQL, con petición Network y eventos reales `http.request`, `db.query`.
+- **WebSockets**: F-25, dos sesiones en navegadores distintos, eventos Socket.IO `chat:join`, `chat:send`, `chat:message`. Es Socket.IO, **no STOMP**.
+- **Seguridad**: respuesta de login con JWT de demostración, encabezado Authorization, y respuestas HTTP 401 / 403 / 200 según rol; mostrar `jwt.validated` y `role.denied` en logs.
+- **Métricas F-26 y F-27**: gráficas de administración y exclusivamente las consultas SQL del directorio `backend/scripts/` para contrastar las series de seis meses con PostgreSQL.
+
+**No se requiere SQL para RN ni CRUD.** La rúbrica acepta evidencia desde interfaz. En la evaluación oral el docente podría pedir exploración del código y logs, así que hay que conocerlos, aunque esas preguntas no formen parte del cronómetro.
+
+## Ensayo local: preparación una vez, antes de iniciar cronómetro
+
+Prerequisito: Docker Desktop instalado y en ejecución; Git disponible; puertos locales **3001** (API) y **8081** (web) libres.
+
+Desde la raíz del repositorio, en la rama `deploy/docker`:
+
+```bash
+git fetch origin
+git switch deploy/docker
+git pull --ff-only origin deploy/docker
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
+```
+
+Editar `backend/.env` con `POSTGRES_PASSWORD` y `JWT_SECRET` únicos de la demo y el origen **exacto** `CORS_ORIGINS=http://localhost:8081`. Establecer `EXPO_PUBLIC_API_URL=http://localhost:3001` en `frontend/.env`.
+
+**Importante:** usar un PostgreSQL Docker nuevo/exclusivo para estos ensayos. No ejecutar el seed en BD compartida. El seed restablece los registros de ensayo y se niega a hacerlo si existen cuentas ajenas al prefijo `d-`. Si anteriormente se ejecutó el seed básico `prisma/seed.js` y existen `ana@utp.edu.pe`, `admin@utp.edu.pe` u otras cuentas ajenas, la protección detendrá la carga: no borres tus datos; usa un entorno de BD de ensayo independiente.
+
+**Terminal 1 — Backend y base**:
+
+```bash
+cd backend
+docker compose up --build -d
+docker compose ps
+curl http://localhost:3001/api/health
+```
+
+**Terminal 2 — Cuentas y casos de exposición (una vez por reinicio de escenarios):**
+
+```bash
+cd backend
+docker compose run --rm -e INTIDO_DEMO_SEED=YES backend node prisma/seed-presentation.js
+```
+
+La contraseña descartable por defecto es `Intido2026!`. El seed imprime los IDs de los productos y del chat; anótalos en los enlaces previos al ensayo.
+
+**Terminal 3 — Frontend:**
+
+```bash
+cd frontend
+docker compose up --build -d
+docker compose ps
+```
+
+Abrir `http://localhost:8081`. Si el frontend muestra errores de conexión, comprobar que la compilación recibió `http://localhost:3001` (no usar nombres de servicio Docker como URL del navegador). Si cambias `EXPO_PUBLIC_API_URL`, recompila la imagen.
+
+**Terminal 4 — Logs de evidencia (preparar antes de iniciar cronómetro):**
+
+```bash
+cd backend
+docker compose logs -f --tail=40 backend
+```
+
+Para abrir PostgreSQL dentro del contenedor, desde `backend/`:
+
+```bash
+docker compose exec db sh -c 'exec psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+Luego copiar/pegar **una** consulta completa de:
+- [Métrica F-26 · publicaciones](../backend/scripts/01-metrica-publicaciones.sql)
+- [Métrica F-27 · intercambios finalizados](../backend/scripts/02-metrica-intercambios.sql)
+
+Ambas presentan **los últimos 6 meses incluyendo meses con total 0**, y sus columnas `periodo` / `total` corresponden a las series mostradas en pantalla.
+
+## Casos preconfigurados en el seed
+
+Correo = `d-NOMBRE@utp.edu.pe`; contraseña en todas las cuentas = `Intido2026!` salvo que se cambie `INTIDO_DEMO_PASSWORD`.
+
+| RN | Dónde entrar | Acción mínima que demuestra la regla |
 |---|---|---|
-| 00:00–00:20 | Equipo | Del asiento al navegador/proyector |
-| 00:20–00:50 | Yasin | SMART, ER, diccionario, casos, secuencia, cronograma |
-| 00:50–02:45 | Yasin | Las 5 RN, 2 resultados por regla (presembrados) |
+| RN-01 Prioridad | `d-carlos`, Solicitudes → Recibidas | Comparar propuestas CERCANA (Ana) y NORMAL (Luis) del libro de lógica, presentando primero la CERCANA |
+| RN-02 Demanda | Marketplace (público) | Comparar calculadora ALTA (3 pendientes) con manual NORMAL (2 pendientes) |
+| RN-03 Nivel | `d-inicial` vs `d-maria`, Perfil/Proponer | INICIAL 2/2 (bloquea propuesta); FRECUENTE 2/5 (permite crear una tercera) |
+| RN-04 Misma categoría | `d-mateo`, producto RN04 Libro solo misma categoría | La mochila no figura como oferta válida, el libro sí; comparar con libro sin restricción |
+| RN-05 Electrónica | `d-sofia`, Publicar producto | Intentar Electrónica con 1 foto → mensaje de 2 faltantes; comparar con publicación válida de 3 fotos |
+
+**Mantener separados** el chat activo `d-pedro` + `d-valeria` de los intercambios precargados para cancelar/confirmar. Si se modifica el estado de un caso durante un ensayo, se requiere resembrar **solo la BD de ensayo** para regresar al inicio.
+
+## 27 funcionalidades (todas desde interfaz)
+
+| Responsable | IDs | Evidencia |
+|---|---|---|
+| Yasin | F-01…F-10 | Registro, login, perfil lectura/cambio/salida, alta/búsqueda/edición/ocultamiento de publicación, propuesta |
+| Angelo | F-11…F-24 | Consulta y gestión de solicitudes, cancelación/finalización, CRUD lógico de categorías, sedes y administración de usuarios |
+| Open | F-25 | Mensajería privada en tiempo real |
+| Aylin | F-26…F-27 | Dos métricas de serie temporal |
+
+La exposición debe pasar por las **27**, aunque varias se agrupen en una sola pantalla; la rúbrica establece mostrar el 100%.
+
+## Tiempos de ensayo
+| Tramo | Responsable | Evidencia |
+|---|---|---|
+| 00:00–00:20 | Equipo | Del asiento a pantalla proyectada |
+| 00:20–00:50 | Yasin | Documentación (SMART, ER, casos/secuencia, cronograma) |
+| 00:50–02:45 | Yasin | Cinco RN mediante interfaces |
 | 02:45–04:05 | Yasin | F-01 a F-10 |
-| 04:05–05:35 | Angelo | F-11 a F-24, agrupadas en 10 recorridos |
-| 05:35–07:30 | Angelo | 2 VMs, petición HTTP, X-Request-ID y logs SQL |
-| 07:30–09:00 | Open | F-25 chat Socket.IO con 2 cuentas simultáneas |
-| 09:00–10:55 | Aylin | JWT visible en DevTools, Request Authorization Bearer, 401, 403, 200 |
-| 10:55–12:35 | Aylin | F-26/27, gráficas mensuales y consulta SQL |
-| 12:35–13:00 | Equipo | Reserva y cierre |
+| 04:05–05:35 | Angelo | F-11 a F-24 |
+| 05:35–07:30 | Angelo | Full Stack: dos VMs EN AZURE, HTTP/logs/BD |
+| 07:30–09:00 | Open | Chat en dos sesiones |
+| 09:00–10:55 | Aylin | JWT y roles |
+| 10:55–12:35 | Aylin | Gráficas + SQL mensual |
+| 12:35–13:00 | Equipo | Reserva |
 
-## Cuentas de la BD desechable de ensayo
-`d-admin`, `d-ana`, `d-luis`, `d-carlos`, `d-maria`, `d-pedro`, `d-valeria`, `d-mateo`, `d-sofia`, `d-inicial`, `d-bloqueado`. Todos los correos llevan `@utp.edu.pe`. Contraseña descartable definida para la demo: `Intido2026!`. Solo existen tras ejecutar `ops/02-sembrar-ensayo.sh` en la BD exclusiva del ensayo.
+Durante el ensayo local, la pantalla y la API están en la misma computadora, así que **no afirmar que se demuestran dos servidores independientes** hasta usar Azure.
 
-**Ojo:** token JWT y contraseña se pueden proyectar en esta sustentación con cuentas descartables. En DevTools Network del login, mostrar el token en Response. En una llamada protegida, mostrar encabezado `Authorization: Bearer ...`. Realizar 401 sin token, 403 usuario sin permiso y 200 administrador, acompañados de logs `jwt.validated`, `role.denied`, `role.allowed`.
+## El día de clase
+Con VM A + VM B desplegadas y datos sembrados antes: tener abiertas páginas del frontend, DevTools Network, dos sesiones de chat, ventanas/terminales de logs y cliente de SQL; iniciarlo todo antes del cronómetro. Desde «adelante», el equipo se levanta, conecta pantalla, abre la pestaña inicial y expone. **No compilar, instalar ni sembrar en los 13 minutos.**
 
-## Cinco RN
-- RN01: Carlos recibe solicitudes de Luis NORMAL y Ana CERCANA; aparece antes CERCANA.
-- RN02: 2 solicitudes PENDIENTE = NORMAL y 3 = ALTA.
-- RN03: Elena INICIAL 2/2 bloqueada; María FRECUENTE 2/5 con tres intercambios finalizados.
-- RN04: publicación solo misma categoría restringe mochila y permite libro.
-- RN05: Electrónica necesita 3 fotos; fallar 1 foto y mostrar caso válido con 3.
-
-## Rutas preparadas (reemplazar IP e IDs antes del aula)
-- Frontend: `http://IP_VM_B:8081`
-- Salud: `http://IP_VM_A:3001/api/health`
-- Métricas: `http://IP_VM_B:8081/admin/metrics`
-- Chat: `http://IP_VM_B:8081/chat?type=solicitud&id=ID_CHAT`
-- Marketplace: `http://IP_VM_B:8081/marketplace`
-- Backend logs: Azure Portal → VM A → Cloud Shell SSH; terminal preparada, sin digitar comandos durante los 13 minutos.
-
-## Puntos pendientes que no deben confundirse con preparación
-Se han confirmado **archivos en GitHub**, NO servidores Azure activos ni cuentas creadas allí. Hay que iniciar las dos VMs, poblar BD, ensayar y verificar la emisión/recepción del chat y los 27 recorridos.
-
-El documento menciona casos de uso y diagramas de secuencia «En borrador» y tiene algunas conclusiones con denominaciones antiguas de RN-04/RN-05: corregir antes de la entrega. El sistema utiliza **Socket.IO**, no STOMP aunque este último aparezca en el listado de preguntas de la rúbrica.
+Pendiente en la monografía adjunta: diagramas de casos de uso y secuencia marcados como «en borrador». Rectificar también menciones antiguas de RN-04/RN-05 en conclusiones.
