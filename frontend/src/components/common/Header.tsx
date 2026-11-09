@@ -108,7 +108,7 @@ export function Header() {
 
 							{!isAuthenticated ? (
 								<>
-									<Pressable style={styles.mobileMenuLink} onPress={() => handleNavigate("/auth/login")}>
+									<Pressable style={[styles.mobileMenuLink, styles.mobileLoginLink]} onPress={() => handleNavigate("/auth/login")}>
 										<Text style={styles.mobileMenuLinkText}>Iniciar sesión</Text>
 									</Pressable>
 									<ButtonRounded
@@ -569,6 +569,9 @@ const styles = StyleSheet.create({
 	mobileMenuLink: {
 		minHeight: 56,
 		justifyContent: "center",
+	},
+	mobileLoginLink: {
+		alignItems: "center",
 	},
 	mobileMenuLinkText: {
 		fontFamily: typography.family,
