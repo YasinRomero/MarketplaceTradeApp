@@ -4,11 +4,12 @@ import { InputWithLabel } from "@/components/common/InputWithLabel";
 import { Message } from "@/components/common/Message";
 import { SelectLabel } from "@/components/common/SelectLabel";
 import { News, Tune } from "@/components/icons";
+import { uploadProductImage } from "@/lib/image-upload";
 import { ButtonOutline, ButtonRounded } from "@/components/ui/Button";
 import { ApiId } from "@/schemas/product.schema";
 import { colors, radius, responsive, spacing } from "@/theme";
 import { useState } from "react";
-import { Image, StyleProp, StyleSheet, Switch, Text, useWindowDimensions, View, ViewStyle } from "react-native";
+import { Image, Platform, StyleProp, StyleSheet, Switch, Text, useWindowDimensions, View, ViewStyle } from "react-native";
 
 export interface PublicationCategory {
 	id: ApiId;
@@ -31,6 +32,7 @@ export interface ProductInformationCardProps {
 	disabled?: boolean;
 	onChange: (product: ProductInformation) => void;
 	onImagePress?: () => void;
+	onUploadingChange?: (uploading: boolean) => void;
 	style?: StyleProp<ViewStyle>;
 }
 
@@ -41,11 +43,14 @@ export function ProductInformationCard({
 	disabled = false,
 	onChange,
 	onImagePress,
+	onUploadingChange,
 	style,
 }: ProductInformationCardProps) {
 	const { width } = useWindowDimensions();
 	const isTabletDown = responsive.isTabletDown(width);
 	const [visibleImages, setVisibleImages] = useState<Record<number, boolean>>({});
+	const [uploadingIndex, setUploadingIndex] = useState<number | null>(null);
+	const [uploadError, setUploadError] = useState<string | null>(null);
 	const selectedCategory = categories.find((category) => String(category.id) === String(value.categoriaId))?.nombre;
 	// RN-05: Calcular fotografías faltantes para Electrónica.
 	const isElectronics = selectedCategory?.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase() === "electronica";
@@ -65,6 +70,31 @@ export function ProductInformationCard({
 			...value,
 			imagenes: value.imagenes.map((image, imageIndex) => (imageIndex === index ? url : image)),
 		});
+	};
+
+	const openFilePicker = (index: number) => {
+		if (Platform.OS !== "web" || disabled || uploadingIndex !== null) return;
+		const input = document.createElement("input");
+		input.type = "file";
+		input.accept = "image/jpeg,image/png,image/webp,image/gif";
+		input.onchange = async () => {
+			const file = input.files?.[0];
+			if (!file) return;
+			setUploadingIndex(index);
+			setUploadError(null);
+			onUploadingChange?.(true);
+			try {
+				const imageUrl = await uploadProductImage(file);
+				updateImage(index, imageUrl);
+				setVisibleImages((current) => ({ ...current, [index]: true }));
+			} catch (error) {
+				setUploadError(error instanceof Error ? error.message : "No se pudo subir la imagen.");
+			} finally {
+				setUploadingIndex(null);
+				onUploadingChange?.(false);
+			}
+		};
+		input.click();
 	};
 
 	const showImage = (index: number) => {
@@ -166,7 +196,7 @@ export function ProductInformationCard({
 			</View>
 
 			<View style={styles.properties}>
-				<HeaderSections size="medium" title="Imágenes por URL" />
+				<HeaderSections size="medium" title="Fotografías del producto" description="Sube imágenes desde tu dispositivo o utiliza URLs." />
 				{value.imagenes.map((image, index) => (
 					<View key={`image-${index}`} style={styles.properties}>
 						<View style={[styles.row, isTabletDown && styles.mobileRow]}>
@@ -177,44 +207,33 @@ export function ProductInformationCard({
 								placeholder="https://ejemplo.com/producto.jpg"
 								autoCapitalize="none"
 								keyboardType="url"
-								editable={!disabled}
+								editable={!disabled && uploadingIndex === null}
 								containerStyle={styles.flexField}
 							/>
-							<ButtonOutline
-								disabled={disabled}
-								onPress={() =>
-									onChange({
-										...value,
-										imagenes: value.imagenes.filter((_, itemIndex) => itemIndex !== index),
-									})
-								}
-							>
+							<ButtonRounded disabled={disabled || uploadingIndex !== null} onPress={() => openFilePicker(index)}>
+								{uploadingIndex === index ? "Subiendo..." : "Subir desde dispositivo"}
+							</ButtonRounded>
+							<ButtonOutline disabled={disabled || uploadingIndex !== null} onPress={() =>
+								onChange({ ...value, imagenes: value.imagenes.filter((_, itemIndex) => itemIndex !== index) })
+							}>
 								Quitar
 							</ButtonOutline>
-							<ButtonRounded disabled={disabled} onPress={() => showImage(index)}>
-								Cargar imagen
-							</ButtonRounded>
+							<ButtonOutline disabled={disabled || !image.trim()} onPress={() => showImage(index)}>
+								Ver imagen
+							</ButtonOutline>
 						</View>
-						{visibleImages[index] &&
-							(image.trim() ? (
-								<Image
-									source={{ uri: image.trim() }}
-									resizeMode="contain"
-									style={styles.imagePreview}
-								/>
-							) : (
-								<View style={styles.imagePlaceholder}>
-									<Text style={styles.imagePlaceholderText}>Vista previa de imagen</Text>
-								</View>
-							))}
+						{visibleImages[index] && Boolean(image.trim()) && (
+							<Image source={{ uri: image.trim() }} resizeMode="contain" style={styles.imagePreview} />
+						)}
 					</View>
 				))}
 				<ButtonOutline
-					disabled={disabled}
+					disabled={disabled || uploadingIndex !== null}
 					onPress={() => onChange({ ...value, imagenes: [...value.imagenes, ""] })}
 				>
 					Agregar imagen
 				</ButtonOutline>
+				{uploadError && <Message title="No se pudo subir la imagen" message={uploadError} />}
 				{isElectronics && missingPhotos > 0 && (
 					<Message title="Fotografías para Electrónica" message={`Faltan ${missingPhotos} fotografía${missingPhotos === 1 ? "" : "s"} para guardar la publicación.`} />
 				)}
