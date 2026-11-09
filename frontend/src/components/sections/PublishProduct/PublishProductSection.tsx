@@ -47,6 +47,7 @@ export function PublishProductSection({ productId, style }: PublishProductSectio
 	const [campusName, setCampusName] = useState("");
 	const [isLoading, setIsLoading] = useState(true);
 	const [isSaving, setIsSaving] = useState(false);
+	const [isUploadingImages, setIsUploadingImages] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [success, setSuccess] = useState<string | null>(null);
 	const [isAuthorized, setIsAuthorized] = useState(true);
@@ -125,7 +126,7 @@ export function PublishProductSection({ productId, style }: PublishProductSectio
 	}, [form.imagenes]);
 
 	const handleSave = async () => {
-		if (!currentUser || isSaving || !isAuthorized) return;
+		if (!currentUser || isSaving || isUploadingImages || !isAuthorized) return;
 		setError(null);
 		setSuccess(null);
 
@@ -185,12 +186,14 @@ export function PublishProductSection({ productId, style }: PublishProductSectio
 						value={form}
 						categories={categories}
 						campusName={campusName}
-						disabled={isSaving}
+						disabled={isSaving || isUploadingImages}
+						onUploadingChange={setIsUploadingImages}
 						onChange={setForm}
 					/>
 					{error && <Message title="No se pudo guardar" message={error} />}
 					{success && <Message title="Publicación guardada" message={success} />}
 					{isSaving && <Message title="Guardando publicación" message="Estamos actualizando la publicación." />}
+					{isUploadingImages && <Message title="Subiendo imagen" message="No cierres el formulario hasta terminar la carga." />}
 				</View>
 				<View style={[styles.previewColumn, isTabletDown && styles.mobilePreviewColumn]}>
 					<ProductPreviewCard
@@ -202,7 +205,7 @@ export function PublishProductSection({ productId, style }: PublishProductSectio
 						secondaryBadge={campusName || "Sede institucional"}
 						primaryActionLabel={productId ? "Guardar cambios" : "Publicar producto"}
 						showSecondaryAction={false}
-						isSaving={isSaving}
+						isSaving={isSaving || isUploadingImages}
 						onPublishPress={handleSave}
 					/>
 				</View>
