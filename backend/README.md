@@ -36,10 +36,10 @@ sin copia de seguridad y migraciones revisadas.
 ## Datos de demostración (opcional)
 
 ```bash
-docker compose run --rm -e INTIDO_DEMO_SEED=YES backend node prisma/seed-presentation.js
+docker compose run --rm -e INTIDO_DEMO_SEED=YES backend node prisma/seed.js
 ```
 
-El seed prepara cuentas `nombre@utp.edu.pe` con contraseña `Demo1234` y casos para activar RN-01 y RN-02 durante la demostración. Reinicia la base de ensayo; no lo ejecutes después de preparar los estados finales. No usar
+El seed prepara cuentas `nombre@utp.edu.pe` con contraseña `Demo1234` y casos para activar RN-01 a RN-05 durante la demostración. Reinicia la base de ensayo; no lo ejecutes después de preparar los estados finales. No usar
 en producción. El seed **no se ejecuta automáticamente**.
 
 ## Comprobación de la rúbrica
