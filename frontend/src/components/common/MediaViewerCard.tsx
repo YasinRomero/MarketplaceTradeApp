@@ -50,58 +50,117 @@ export function MediaViewerCard({
 	return (
 		<View style={[styles.card, isTabletDown && styles.mobileCard, style]}>
 			<View style={[styles.content, isTabletDown && styles.mobileContent]}>
-				<ScrollView
-					horizontal={isTabletDown}
-					showsHorizontalScrollIndicator={false}
-					showsVerticalScrollIndicator={false}
-					contentContainerStyle={[styles.thumbnailsContent, isTabletDown && styles.mobileThumbnailsContent]}
-					style={[styles.thumbnails, isTabletDown && styles.mobileThumbnails]}
-				>
-					{images.map((image, index) => {
-						const isSelected = index === selectedIndex;
-
-						return (
-							<Pressable
-								key={index}
-								accessibilityRole="button"
-								accessibilityLabel={`Ver imagen ${index + 1}`}
-								accessibilityState={{ selected: isSelected }}
-								onPress={() => selectImage(index)}
-								style={[
-									styles.thumbnail,
-									isTabletDown && styles.mobileThumbnail,
-									isSelected && styles.selectedThumbnail,
-								]}
+				{isTabletDown ? (
+					<>
+						<Pressable
+							accessibilityRole="button"
+							accessibilityLabel="Ampliar imagen"
+							disabled={!selectedImage}
+							onPress={() => selectedImage && onZoomPress?.(selectedImage, selectedIndex)}
+							style={[styles.stage, isTabletDown && styles.mobileStage]}
+						>
+							{selectedImage ? (
+								<Image contentFit="contain" source={selectedImage} style={styles.mainImage} />
+							) : (
+								<Text style={styles.emptyText}>No hay imágenes disponibles</Text>
+							)}
+		
+							{selectedImage && Boolean(zoomLabel) && (
+								<View style={styles.zoomPrompt}>
+									<ZoomIn size={12} color={colors.text.secondary} />
+		
+									<Text style={styles.zoomText}>{zoomLabel}</Text>
+								</View>
+							)}
+						</Pressable>
+						{images.length > 1 && (
+							<ScrollView
+								horizontal={isTabletDown}
+								showsHorizontalScrollIndicator={false}
+								showsVerticalScrollIndicator={false}
+								contentContainerStyle={[styles.thumbnailsContent, isTabletDown && styles.mobileThumbnailsContent]}
+								style={[styles.thumbnails, isTabletDown && styles.mobileThumbnails]}
 							>
-								<Image contentFit="cover" source={image} style={styles.thumbnailImage} />
-
-								{isSelected && <View style={styles.selectedOverlay} />}
-							</Pressable>
-						);
-					})}
-				</ScrollView>
-
-				<Pressable
-					accessibilityRole="button"
-					accessibilityLabel="Ampliar imagen"
-					disabled={!selectedImage}
-					onPress={() => selectedImage && onZoomPress?.(selectedImage, selectedIndex)}
-					style={[styles.stage, isTabletDown && styles.mobileStage]}
-				>
-					{selectedImage ? (
-						<Image contentFit="contain" source={selectedImage} style={styles.mainImage} />
-					) : (
-						<Text style={styles.emptyText}>No hay imágenes disponibles</Text>
-					)}
-
-					{selectedImage && Boolean(zoomLabel) && (
-						<View style={styles.zoomPrompt}>
-							<ZoomIn size={12} color={colors.text.secondary} />
-
-							<Text style={styles.zoomText}>{zoomLabel}</Text>
-						</View>
-					)}
-				</Pressable>
+								{images.map((image, index) => {
+									const isSelected = index === selectedIndex;
+			
+									return (
+										<Pressable
+											key={index}
+											accessibilityRole="button"
+											accessibilityLabel={`Ver imagen ${index + 1}`}
+											accessibilityState={{ selected: isSelected }}
+											onPress={() => selectImage(index)}
+											style={[
+												styles.thumbnail,
+												isTabletDown && styles.mobileThumbnail,
+												isSelected && styles.selectedThumbnail,
+											]}
+										>
+											<Image contentFit="cover" source={image} style={styles.thumbnailImage} />
+			
+											{isSelected && <View style={styles.selectedOverlay} />}
+										</Pressable>
+									);
+								})}
+							</ScrollView>
+						)}
+					</>
+				) : (
+					<>
+						<ScrollView
+							horizontal={isTabletDown}
+							showsHorizontalScrollIndicator={false}
+							showsVerticalScrollIndicator={false}
+							contentContainerStyle={[styles.thumbnailsContent, isTabletDown && styles.mobileThumbnailsContent]}
+							style={[styles.thumbnails, isTabletDown && styles.mobileThumbnails]}
+						>
+							{images.map((image, index) => {
+								const isSelected = index === selectedIndex;
+		
+								return (
+									<Pressable
+										key={index}
+										accessibilityRole="button"
+										accessibilityLabel={`Ver imagen ${index + 1}`}
+										accessibilityState={{ selected: isSelected }}
+										onPress={() => selectImage(index)}
+										style={[
+											styles.thumbnail,
+											isTabletDown && styles.mobileThumbnail,
+											isSelected && styles.selectedThumbnail,
+										]}
+									>
+										<Image contentFit="cover" source={image} style={styles.thumbnailImage} />
+		
+										{isSelected && <View style={styles.selectedOverlay} />}
+									</Pressable>
+								);
+							})}
+						</ScrollView>
+						<Pressable
+							accessibilityRole="button"
+							accessibilityLabel="Ampliar imagen"
+							disabled={!selectedImage}
+							onPress={() => selectedImage && onZoomPress?.(selectedImage, selectedIndex)}
+							style={[styles.stage, isTabletDown && styles.mobileStage]}
+						>
+							{selectedImage ? (
+								<Image contentFit="contain" source={selectedImage} style={styles.mainImage} />
+							) : (
+								<Text style={styles.emptyText}>No hay imágenes disponibles</Text>
+							)}
+		
+							{selectedImage && Boolean(zoomLabel) && (
+								<View style={styles.zoomPrompt}>
+									<ZoomIn size={12} color={colors.text.secondary} />
+		
+									<Text style={styles.zoomText}>{zoomLabel}</Text>
+								</View>
+							)}
+						</Pressable>
+					</>
+				)}
 
 				{videos.length > 0 && (
 					<View style={styles.videos}>
@@ -163,6 +222,7 @@ const styles = StyleSheet.create({
 	mobileContent: {
 		width: "100%",
 		maxWidth: "100%",
+		minWidth: 0,
 		flexDirection: "column",
 		gap: spacing.md,
 	},
@@ -197,6 +257,7 @@ const styles = StyleSheet.create({
 
 	mobileThumbnails: {
 		width: "100%",
+		height: 72,
 		maxWidth: "100%",
 		maxHeight: 72,
 		flexGrow: 0,
@@ -262,9 +323,10 @@ const styles = StyleSheet.create({
 	mobileStage: {
 		width: "100%",
 		maxWidth: "100%",
+		minWidth: 0,
 		flex: 0,
 		height: undefined,
-		minHeight: 280,
+		minHeight: 200,
 		aspectRatio: 4 / 3,
 		alignSelf: "stretch",
 	},
@@ -275,6 +337,9 @@ const styles = StyleSheet.create({
 	},
 
 	emptyText: {
+		maxWidth: "100%",
+		paddingHorizontal: spacing.md,
+		textAlign: "center",
 		fontFamily: typography.family,
 		fontSize: typography.size.xs,
 		lineHeight: typography.lineHeight.md,
