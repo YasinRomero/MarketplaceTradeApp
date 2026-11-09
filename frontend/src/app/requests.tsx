@@ -309,11 +309,9 @@ export default function RequestsScreen() {
 											</View>
 											<View style={styles.badges}>
 												<StatusPill status={displayStatus} />
-												{selectedTab === "recibidas" && request.estado === "PENDIENTE" && request.prioridad && (
-													<View style={[styles.priorityPill, request.prioridad === "CERCANA" && styles.priorityPillNear]}>
-														<Text style={[styles.priorityText, request.prioridad === "CERCANA" && styles.priorityTextNear]}>
-															{request.prioridad === "CERCANA" ? "CERCANA · Misma sede" : "NORMAL · Otra sede"}
-														</Text>
+												{selectedTab === "recibidas" && request.estado === "PENDIENTE" && request.prioridad === "CERCANA" && (
+													<View style={[styles.priorityPill, styles.priorityPillNear]}>
+														<Text style={[styles.priorityText, styles.priorityTextNear]}>SEDE CERCANA</Text>
 													</View>
 												)}
 											</View>
