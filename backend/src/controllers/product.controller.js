@@ -99,7 +99,9 @@ export const ProductController = {
       const category = await CatalogModel.getCategory(data.categoriaId);
       if (!category || !category.estaActivo) throw new HttpError(400, "Selecciona una categoría activa.");
 
-      if (current.estado !== "DISPONIBLE") throw new HttpError(409, "No puedes editar productos reservados.");
+      if (current.estado !== "DISPONIBLE" || await ProductModel.hasFinalizedExchange(id)) {
+        throw new HttpError(409, "No puedes editar productos reservados o intercambiados.");
+      }
       // RN-05: Validación al editar un producto de Electrónica.
       validateElectronicsPhotos(category.nombre, data.imagenes);
       const product = await ProductModel.update(
@@ -121,16 +123,31 @@ export const ProductController = {
     }
   },
 
-  async hide(req, res, next) {
+  async setVisibility(req, res, next) {
     try {
       const id = idSchema.parse(req.params.id);
       const current = await ProductModel.get(id);
       if (!current) throw new HttpError(404, "Producto no encontrado.");
-      if (current.usuarioId !== req.auth.userId) throw new HttpError(403, "No puedes ocultar esta publicación.");
-      if (current.estado !== "DISPONIBLE") throw new HttpError(409, "No puedes ocultar productos reservados.");
-      res.json(await ProductModel.hide(id));
+      if (current.usuarioId !== req.auth.userId) throw new HttpError(403, "No puedes modificar esta publicación.");
+      if (current.estado !== "DISPONIBLE" || await ProductModel.hasFinalizedExchange(id)) {
+        throw new HttpError(409, "No puedes cambiar la visibilidad de productos reservados o intercambiados.");
+      }
+      res.json(await ProductModel.setVisibility(id, req.estaVisible));
     } catch (error) {
+      if (error.message === "PRODUCT_NOT_AVAILABLE") {
+        return next(new HttpError(409, "El producto ya no está disponible."));
+      }
       next(error);
     }
+  },
+
+  hide(req, res, next) {
+    req.estaVisible = false;
+    return ProductController.setVisibility(req, res, next);
+  },
+
+  show(req, res, next) {
+    req.estaVisible = true;
+    return ProductController.setVisibility(req, res, next);
   }
 };
