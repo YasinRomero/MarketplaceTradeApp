@@ -48,6 +48,17 @@ export default function ProfileScreen() {
 		loadCatalogs();
 	}, [loadCatalogs]);
 
+	// The session is restored asynchronously on a full page refresh.
+	// useState initializers run only once, so sync editable fields after hydration
+	// and whenever a successful profile update replaces currentUser.
+	useEffect(() => {
+		if (!isHydrated || !currentUser) return;
+
+		setNombres(currentUser.nombres ?? "");
+		setApellidos(currentUser.apellidos ?? "");
+		setSedeId(currentUser.sedeId ?? null);
+	}, [isHydrated, currentUser]);
+
 	const otherCampuses = useMemo(
 		() => campuses.filter((campus) => Number(campus.id) !== Number(currentUser?.sedeId)),
 		[campuses, currentUser?.sedeId],
