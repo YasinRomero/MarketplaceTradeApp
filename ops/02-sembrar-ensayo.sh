@@ -2,7 +2,7 @@
 # Preparación previa a la sustentación; no ejecutar durante los 13 minutos.
 set -euo pipefail
 cd "$(dirname "$0")/../backend"
-echo 'Esta operación RECREA las cuentas/escenarios de una BD EXCLUSIVA de ensayo. Si ya tienes datos, utiliza migrate-presentation-accounts.js.'
+echo 'Esta operación RECREA las cuentas/escenarios de una BD EXCLUSIVA de ensayo. Úsalo solo para reiniciar una base de ensayo descartable.'
 read -rp 'Escribe SOLO-DEMO para confirmar: ' confirmacion
 [[ "$confirmacion" == "SOLO-DEMO" ]] || exit 1
 docker compose run --rm -e INTIDO_DEMO_SEED=YES -e INTIDO_DEMO_PASSWORD="${INTIDO_DEMO_PASSWORD:-Demo1234}" backend node prisma/seed-presentation.js
