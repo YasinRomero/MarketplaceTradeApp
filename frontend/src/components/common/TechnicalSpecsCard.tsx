@@ -101,13 +101,15 @@ const styles = StyleSheet.create({
 	},
 
 	mobileGrid: {
+		minWidth: 0,
 		flexDirection: "column",
 		flexWrap: "nowrap",
 		alignItems: "stretch",
 	},
 
 	mobileItem: {
-		minWidth: "100%",
+		width: "100%",
+		minWidth: 0,
 		alignSelf: "stretch",
 		flexBasis: "auto",
 		flexGrow: 0,
@@ -120,6 +122,7 @@ const styles = StyleSheet.create({
 
 	mobileValue: {
 		width: "100%",
+		minWidth: 0,
 		flexShrink: 1,
 	},
 });
