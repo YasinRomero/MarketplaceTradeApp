@@ -18,6 +18,7 @@ export { default as KeyboardArrowDown } from "./KeyboardArrowDown";
 export { default as KidStar } from "./KidStar";
 export { default as LaptopChromebook } from "./LaptopChromebook";
 export { default as Login } from "./Login";
+export { default as Menu } from "./Menu";
 export { default as MenuBook } from "./MenuBook";
 export { default as News } from "./News";
 export { default as NotificationsUnread } from "./NotificationsUnread";
