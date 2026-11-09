@@ -129,6 +129,7 @@ function ReviewRow({ icon, message }: ReviewRowProps) {
 const styles = StyleSheet.create({
 	card: {
 		width: "100%",
+		minWidth: 0,
 		maxWidth: 390,
 		minHeight: 586,
 		padding: spacing.xl,
