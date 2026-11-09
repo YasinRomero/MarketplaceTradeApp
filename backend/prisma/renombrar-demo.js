@@ -10,12 +10,13 @@ async function main() {
     const source = "d-" + name + "@utp.edu.pe";
     const target = name + "@utp.edu.pe";
     const user = await prisma.usuario.findUnique({ where: { correo: source } });
-    if (!user) continue;
     const exists = await prisma.usuario.findUnique({ where: { correo: target } });
-    if (exists) throw new Error("Ya existe " + target);
-    await prisma.usuario.update({ where: { id: user.id }, data: { correo: target, contrasenaHash: hash } });
+    if (user && exists) throw new Error("Ya existe " + target);
+    const account = user ?? exists;
+    if (!account) continue;
+    await prisma.usuario.update({ where: { id: account.id }, data: { correo: target, contrasenaHash: hash } });
     console.log(target);
   }
 }
 
-main().catch(console.error).finally(() => prisma.$disconnect());
+main().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => prisma.$disconnect());
