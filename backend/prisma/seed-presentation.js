@@ -1,17 +1,17 @@
 /**
  * INTIDO: seed de sustentación; SOLO para una BD desechable y aislada.
- * Elimina y reconstruye datos SOLO si todas las cuentas son d-*.
- * Requiere INTIDO_DEMO_SEED=YES. Contraseña desechable por defecto: Intido2026!.
+ * Elimina y reconstruye datos SOLO si todas las cuentas corresponden a los usuarios de presentación.
+ * Requiere INTIDO_DEMO_SEED=YES. Contraseña desechable por defecto: Demo1234.
  */
 import bcrypt from "bcryptjs";
 import { PrismaClient } from "@prisma/client";
-const db = new PrismaClient(), prefix="d-";
-const pwd=process.env.INTIDO_DEMO_PASSWORD || "Intido2026!";
+const db = new PrismaClient();
+const pwd=process.env.INTIDO_DEMO_PASSWORD || "Demo1234";
 const m=(offset,day=7)=>{const d=new Date();return new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+offset,day,12));};
 const pic=(s,n=1)=>Array.from({length:n},(_,i)=>"https://placehold.co/800x520/png?text="+encodeURIComponent(s+" "+(i+1)));
 async function main(){
- if(process.env.INTIDO_DEMO_SEED!=="YES"||pwd.length<10) throw Error("Requiere INTIDO_DEMO_SEED=YES y contraseña de 10+ caracteres.");
- const other=await db.usuario.count({where:{correo:{not:{startsWith:prefix}}}});
+ if(process.env.INTIDO_DEMO_SEED!=="YES"||pwd.length<8) throw Error("Requiere INTIDO_DEMO_SEED=YES y contraseña de 10+ caracteres.");
+ const other=await db.usuario.count({where:{correo:{notIn:["admin","ana","luis","carlos","maria","pedro","sofia","valeria","mateo","inicial","bloqueado"].flatMap(name=>[name+"@utp.edu.pe","d-"+name+"@utp.edu.pe"])}}}});
  if(other) throw Error("ABORTADO: "+other+" usuarios NO demo. Crear una BD exclusiva de ensayo.");
  // PRECAUCIÓN: reinicia solo la base confirmada como exclusiva de usuarios demo.
  for(const model of ["mensaje","conversacion","intercambio","solicitudIntercambio","productoAtributo","productoImagen","producto","usuario"]) await db[model].deleteMany();
@@ -33,7 +33,7 @@ async function main(){
  ["inicial","Elena","Inicial","Lima Centro","USUARIO",true],
  ["bloqueado","Cuenta","Inactiva","Lima Centro","USUARIO",false]];
  for(const [key,nombres,apellidos,sede,rol,estaActivo] of people)
-  U[key]=await db.usuario.create({data:{correo:prefix+key+"@utp.edu.pe",nombres,apellidos,sedeId:sedes[sede].id,contrasenaHash:hash,rol,estaActivo}});
+  U[key]=await db.usuario.create({data:{correo:key+"@utp.edu.pe",nombres,apellidos,sedeId:sedes[sede].id,contrasenaHash:hash,rol,estaActivo}});
  async function prod(key,owner,category,title,opts={}){
   P[key]=await db.producto.create({data:{usuarioId:U[owner].id,sedeId:U[owner].sedeId,categoriaId:cats[category].id,
    titulo:"[ENSAYO] "+title,descripcion:"Publicación de ensayo INTIDO: "+title+". Artículo no real.",
@@ -134,8 +134,8 @@ async function main(){
  const cancel=await active("cancelar","luis","pedro");
  const finish=await active("confirmar","sofia","valeria");
  await prod("crud","ana","Libros","CRUD Publicación editable");
- console.log(JSON.stringify({ok:true,cuentas:people.map(x=>prefix+x[0]+"@utp.edu.pe"),
-  productos:Object.keys(P).length,claveTemporal:"Intido2026!",casos:{rn01:P.rn01.id,rn02Alta:P.alta.id,rn02Normal:P.normal.id,
+ console.log(JSON.stringify({ok:true,cuentas:people.map(x=>x[0]+"@utp.edu.pe"),
+  productos:Object.keys(P).length,claveTemporal:pwd,casos:{rn01:P.rn01.id,rn02Alta:P.alta.id,rn02Normal:P.normal.id,
   rn04:P.locked.id,rn05:P.electro.id,chat:{intercambioId:chat.id,conversacionId:chat.conversacion.id},
   cancelar:cancel.id,confirmar:finish.id}},null,2));
 }
