@@ -10,8 +10,10 @@ const pwd=process.env.INTIDO_DEMO_PASSWORD || "Demo1234";
 const m=(offset,day=7)=>{const d=new Date();return new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+offset,day,12));};
 const pic=(s,n=1)=>Array.from({length:n},(_,i)=>"https://placehold.co/800x520/png?text="+encodeURIComponent(s+" "+(i+1)));
 async function main(){
- if(process.env.INTIDO_DEMO_SEED!=="YES"||pwd.length<8) throw Error("Requiere INTIDO_DEMO_SEED=YES y contraseña de 10+ caracteres.");
- const other=await db.usuario.count({where:{correo:{notIn:["admin","ana","luis","carlos","maria","pedro","sofia","valeria","mateo","inicial","bloqueado"].flatMap(name=>[name+"@utp.edu.pe","d-"+name+"@utp.edu.pe"])}}}});
+ if(process.env.INTIDO_DEMO_SEED!=="YES"||pwd.length<8) throw Error("Requiere INTIDO_DEMO_SEED=YES y contraseña de 8+ caracteres.");
+ const accounts = ["admin","ana","luis","carlos","maria","pedro","sofia","valeria","mateo","inicial","bloqueado"];
+ const emails = accounts.flatMap(name => [name + "@utp.edu.pe", "d-" + name + "@utp.edu.pe"]);
+ const other = await db.usuario.count({where:{correo:{notIn:emails}}});
  if(other) throw Error("ABORTADO: "+other+" usuarios NO demo. Crear una BD exclusiva de ensayo.");
  // PRECAUCIÓN: reinicia solo la base confirmada como exclusiva de usuarios demo.
  for(const model of ["mensaje","conversacion","intercambio","solicitudIntercambio","productoAtributo","productoImagen","producto","usuario"]) await db[model].deleteMany();
