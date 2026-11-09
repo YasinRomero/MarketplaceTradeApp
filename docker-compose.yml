@@ -1,0 +1,77 @@
+# Desarrollo/demo en una máquina; para la rúbrica usar frontend y backend en hosts distintos.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-intido}
+      POSTGRES_USER: ${POSTGRES_USER:-intido}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+    volumes:
+      - intido_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-intido} -d ${POSTGRES_DB:-intido}"]
+      interval: 5s
+      timeout: 3s
+      retries: 25
+    networks: [intido-private]
+
+  db-init:
+    build:
+      context: ./backend
+    restart: "no"
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-intido}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-intido}?schema=public
+    # No hay migraciones Prisma versionadas: sincronizar esquema al inicializar DB nueva.
+    command: ["sh", "-c", "npx prisma db push"]
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [intido-private]
+
+  backend:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "3001"
+      LOG_FORMAT: ${LOG_FORMAT:-pretty}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-intido}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-intido}?schema=public
+      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-8h}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8081}
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      R2_BUCKET_NAME: ${R2_BUCKET_NAME:-}
+      R2_PUBLIC_BASE_URL: ${R2_PUBLIC_BASE_URL:-}
+    ports:
+      - "3001:3001"
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    networks: [intido-private]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      start_period: 20s
+      retries: 3
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        EXPO_PUBLIC_API_URL: ${EXPO_PUBLIC_API_URL:-http://localhost:3001}
+    restart: unless-stopped
+    ports:
+      - "8081:80"
+    # Sin depends_on: se puede desplegar en VM A aunque API/DB estén en VM B.
+
+volumes:
+  intido_pgdata:
+
+networks:
+  intido-private:
+    driver: bridge
