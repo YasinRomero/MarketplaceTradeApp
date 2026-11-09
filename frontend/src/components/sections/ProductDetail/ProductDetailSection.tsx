@@ -114,6 +114,51 @@ export function ProductDetailSection({
 		router.push({ pathname: "/request/proponer", params: { productId: String(product.id) } });
 	};
 
+
+	// Separate responsive layout: mobile elements follow reading order, while
+	// desktop keeps the original two-column composition.
+	const transactionCard = (
+		<CardTransactionProduct
+			primaryBadge="Intercambio"
+			secondaryBadge={product.estado}
+			title={product.titulo}
+			reviews={[{ message: product.descripcion }, { message: `Encuentro en ${resolvedSiteName}` }]}
+			securityMessage="Verifica el producto antes de confirmar el intercambio."
+			primaryActionLabel={product.estado === "DISPONIBLE" && product.estaVisible ? "Proponer intercambio" : null}
+			onPrimaryAction={handleExchangeRequest}
+			style={isTabletDown ? styles.mobileTransactionCard : undefined}
+		/>
+	);
+	const mediaCard = <MediaViewerCard images={productImages} videos={[]} onZoomPress={onZoomPress} />;
+	const authorCard = (
+		<InfoAuthorProduct
+			authorName={authorName}
+			institution={resolvedSiteName}
+			details="Usuario verificado"
+			rating="Miembro institucional"
+			responseTime="Coordinación pendiente"
+			location={resolvedSiteName}
+			authorMessage="Los intercambios se coordinan entre miembros de la comunidad."
+			style={isTabletDown ? styles.mobileAuthorCard : undefined}
+		/>
+	);
+	const specsCard = (
+		<TechnicalSpecsCard
+			specs={
+				product.atributos && product.atributos.length > 0
+					? product.atributos.map((attribute) => ({ label: attribute.nombre, value: attribute.valor }))
+					: [{ label: "Características", value: "Sin atributos registrados" }]
+			}
+		/>
+	);
+	const descriptionCard = (
+		<DescriptionAcademicContextCard
+			description={product.descripcion}
+			academicContext="Producto publicado para intercambio dentro de la comunidad institucional."
+			contextTitle="Coordinación del intercambio"
+		/>
+	);
+
 	return (
 		<View style={[styles.section, isTabletDown && styles.mobileSection, style]}>
 			<View style={styles.content}>
@@ -142,43 +187,27 @@ export function ProductDetailSection({
 					/>
 				)}
 				{proposalMessage && <Message title="No se puede crear la solicitud" message={proposalMessage} />}
-				<View style={[styles.columns, isTabletDown && styles.mobileColumns]}>
-					<View style={[styles.mainColumn, isTabletDown && styles.mobileMainColumn]}>
-						<MediaViewerCard images={productImages} videos={[]} onZoomPress={onZoomPress} />
-						<TechnicalSpecsCard
-							specs={
-								product.atributos && product.atributos.length > 0
-									? product.atributos.map((attribute) => ({ label: attribute.nombre, value: attribute.valor }))
-									: [{ label: "Características", value: "Sin atributos registrados" }]
-							}
-						/>
-						<DescriptionAcademicContextCard
-							description={product.descripcion}
-							academicContext="Producto publicado para intercambio dentro de la comunidad institucional."
-							contextTitle="Coordinación del intercambio"
-						/>
+				{isTabletDown ? (
+					<View style={styles.mobileStack}>
+						{transactionCard}
+						{mediaCard}
+						{authorCard}
+						{specsCard}
+						{descriptionCard}
 					</View>
-					<View style={[styles.sideColumn, isTabletDown && styles.mobileSideColumn]}>
-						<CardTransactionProduct
-							primaryBadge="Intercambio"
-							secondaryBadge={product.estado}
-							title={product.titulo}
-							reviews={[{ message: product.descripcion }, { message: `Encuentro en ${resolvedSiteName}` }]}
-							securityMessage="Verifica el producto antes de confirmar el intercambio."
-							primaryActionLabel={product.estado === "DISPONIBLE" && product.estaVisible ? "Proponer intercambio" : null}
-							onPrimaryAction={handleExchangeRequest}
-						/>
-						<InfoAuthorProduct
-							authorName={authorName}
-							institution={resolvedSiteName}
-							details="Usuario verificado"
-							rating="Miembro institucional"
-							responseTime="Coordinación pendiente"
-							location={resolvedSiteName}
-							authorMessage="Los intercambios se coordinan entre miembros de la comunidad."
-						/>
+				) : (
+					<View style={styles.columns}>
+						<View style={styles.mainColumn}>
+							{mediaCard}
+							{specsCard}
+							{descriptionCard}
+						</View>
+						<View style={styles.sideColumn}>
+							{transactionCard}
+							{authorCard}
+						</View>
 					</View>
-				</View>
+				)}
 			</View>
 		</View>
 	);
@@ -189,11 +218,11 @@ const styles = StyleSheet.create({
 	mobileSection: { paddingTop: spacing.lg, paddingHorizontal: spacing.md, paddingBottom: spacing.xl },
 	content: { width: "100%", maxWidth: 1232, alignSelf: "center", gap: spacing.lg },
 	columns: { width: "100%", flexDirection: "row", alignItems: "flex-start", gap: spacing["2xl"] },
-	mobileColumns: { flexDirection: "column", alignItems: "stretch" },
 	mainColumn: { flex: 1, minWidth: 0, gap: spacing.xl },
-	mobileMainColumn: { width: "100%", maxWidth: "100%", flex: 0, alignSelf: "stretch", gap: spacing.lg },
 	sideColumn: { width: 390, maxWidth: "100%", gap: spacing.xl },
-	mobileSideColumn: { width: "100%", maxWidth: "100%", alignSelf: "stretch", gap: spacing.lg },
+	mobileStack: { width: "100%", maxWidth: "100%", minWidth: 0, flexDirection: "column", alignItems: "stretch", gap: spacing.lg },
+	mobileTransactionCard: { width: "100%", maxWidth: "100%", minWidth: 0, minHeight: 0, padding: spacing.lg },
+	mobileAuthorCard: { width: "100%", maxWidth: "100%", minWidth: 0, minHeight: 0, padding: spacing.lg },
 	message: { padding: spacing["2xl"], textAlign: "center" },
 	messageContainer: { padding: spacing["2xl"] },
 });
