@@ -7,3 +7,6 @@ npm-debug.log*
 coverage/
 *.log
 .DS_Store
+
+bucket/*
+!bucket/.gitkeep
