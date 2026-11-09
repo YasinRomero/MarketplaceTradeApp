@@ -47,6 +47,7 @@ export const ProductController = {
       const category = await CatalogModel.getCategory(data.categoriaId);
       if (!category || !category.estaActivo) throw new HttpError(400, "Selecciona una categoría activa.");
 
+      // RN-04: Vigencia especial de 60 días para Libros.
       const days = category.nombre.toLowerCase() === "libros" ? 60 : 30;
       const product = await ProductModel.create(
         {

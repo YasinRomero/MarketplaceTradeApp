@@ -29,6 +29,7 @@ export const ProductModel = {
       where.estaVisible = true;
       where.estado = "DISPONIBLE";
       where.usuario = { estaActivo: true };
+      // RN-04: Excluir publicaciones vencidas del Marketplace.
       where.AND = [{ OR: [{ fechaVencimiento: null }, { fechaVencimiento: { gt: new Date() } }] }];
     }
     if (filters.search) {
@@ -57,6 +58,7 @@ export const ProductModel = {
     return prisma.producto.create({
       data: {
         ...data,
+        // RN-05: Destacar siete días desde la tercera fotografía.
         destacadoHasta: imagenes.length >= 3 ? new Date(Date.now() + 604800000) : null,
         atributos: {
           create: atributos.map((item) => ({
@@ -85,6 +87,7 @@ export const ProductModel = {
         where: { id },
         data: {
           ...data,
+          // RN-05: Actualizar el destaque al editar fotografías.
           destacadoHasta: imagenes.length < 3 ? null : (previous.imagenes.length >= 3 ? previous.destacadoHasta : new Date(Date.now() + 604800000)),
           atributos: {
             create: atributos.map((item) => ({

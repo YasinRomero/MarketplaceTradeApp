@@ -46,6 +46,8 @@ export function MarketplaceProductsSection({ products, isLoading, error, style }
 				)}
 				{!isLoading && !error && products.length > 0 && (
 					<View style={[styles.productsGrid, isMobileDown && styles.mobileProductsGrid]}>
+						{/* RN-02: Mostrar la etiqueta de demanda ALTA. */}
+						{/* RN-05: Mostrar DESTACADO mientras siga vigente. */}
 						{products.map((product) => (
 							<CardProduct
 								key={product.id}

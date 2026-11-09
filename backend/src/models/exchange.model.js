@@ -28,6 +28,7 @@ export const ExchangeModel = {
         ]
       },
       include: requestInclude,
+      // RN-01: Revisar primero solicitudes de prioridad CERCANA.
       orderBy: [{ prioridad: "asc" }, { creadoEn: "desc" }]
     });
   },
@@ -61,6 +62,7 @@ export const ExchangeModel = {
       return request;
     });
   },
+  // RN-02: Demanda ALTA desde tres solicitudes pendientes.
   async refreshDemand(tx, id) {
     const n = await tx.solicitudIntercambio.count({ where: { productoSolicitadoId: id, estado: "PENDIENTE" } });
     await tx.producto.update({ where: { id }, data: { nivelDemanda: n >= 3 ? "ALTA" : "NORMAL" } });
