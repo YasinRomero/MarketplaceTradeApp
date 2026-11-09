@@ -6,7 +6,7 @@ import { InputSelect } from "@/components/ui/InputSelect";
 import { useFilters } from "@/hooks/useFilters";
 import { DEFAULT_CATEGORY } from "@/lib/constants";
 import { colors, radius, responsive, spacing, typography } from "@/theme";
-import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
 
 interface MarketplaceSectionProps {
 	onSearchClick: () => void;
@@ -37,12 +37,7 @@ export function MarketplaceSection({ onSearchClick }: MarketplaceSectionProps) {
 					]}
 				/>
 
-				<ScrollView
-					horizontal={isTabletDown}
-					showsHorizontalScrollIndicator={false}
-					contentContainerStyle={isTabletDown ? styles.wideContent : undefined}
-					style={styles.scroller}
-				>
+				<View style={styles.searchWrapper}>
 					<View style={[styles.searchContainer, isTabletDown && styles.mobileSearchContainer]}>
 						<InputIcon
 							value={filters.search}
@@ -91,7 +86,7 @@ export function MarketplaceSection({ onSearchClick }: MarketplaceSectionProps) {
 							Buscar
 						</Button>
 					</View>
-				</ScrollView>
+				</View>
 			</View>
 		</View>
 	);
@@ -113,11 +108,9 @@ const styles = StyleSheet.create({
 		alignSelf: "center",
 		gap: spacing.lg,
 	},
-	scroller: {
+	searchWrapper: {
 		width: "100%",
-	},
-	wideContent: {
-		width: 1232,
+		minWidth: 0,
 	},
 	searchContainer: {
 		width: "100%",
@@ -131,6 +124,9 @@ const styles = StyleSheet.create({
 		borderRadius: radius.xl,
 	},
 	mobileSearchContainer: {
+		width: "100%",
+		maxWidth: "100%",
+		minWidth: 0,
 		height: "auto",
 		flexDirection: "column",
 		alignItems: "stretch",
@@ -171,9 +167,13 @@ const styles = StyleSheet.create({
 	},
 	mobileSelect: {
 		width: "100%",
+		maxWidth: "100%",
+		minWidth: 0,
 	},
 	mobileSearchButton: {
 		width: "100%",
+		maxWidth: "100%",
+		alignSelf: "stretch",
 	},
 	selectText: {
 		fontFamily: typography.family,
