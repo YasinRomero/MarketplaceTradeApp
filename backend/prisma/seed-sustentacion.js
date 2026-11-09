@@ -79,6 +79,7 @@ async function main(){
     creadoEn:date,finalizadoEn:date}});
  }
  await db.usuario.update({where:{id:U.maria.id},data:{nivelParticipacion:"FRECUENTE"}});
+ await db.usuario.update({where:{id:U.carlos.id},data:{nivelParticipacion:"FRECUENTE"}});
  for(const [key,owner] of [["mar-target1","pedro"],["mar-target2","sofia"]])await prod(key,owner,"Libros","RN03 "+key);
  await prod("mar-off1","maria","Accesorios","RN03 Oferta María 1");
  await prod("mar-off2","maria","Accesorios","RN03 Oferta María 2");
