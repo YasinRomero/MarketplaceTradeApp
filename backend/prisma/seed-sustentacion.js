@@ -1,16 +1,16 @@
 /**
  * INTIDO: seed de sustentación; SOLO para una BD desechable y aislada.
- * Elimina y reconstruye datos SOLO si todas las cuentas son demo-intido-*.
- * Requiere INTIDO_DEMO_SEED=YES + INTIDO_DEMO_PASSWORD (10+ caracteres).
+ * Elimina y reconstruye datos SOLO si todas las cuentas son d-*.
+ * Requiere INTIDO_DEMO_SEED=YES. Contraseña desechable por defecto: Intido2026!.
  */
 import bcrypt from "bcryptjs";
 import { PrismaClient } from "@prisma/client";
-const db = new PrismaClient(), prefix="demo-intido-";
-const pwd=process.env.INTIDO_DEMO_PASSWORD || "";
+const db = new PrismaClient(), prefix="d-";
+const pwd=process.env.INTIDO_DEMO_PASSWORD || "Intido2026!";
 const m=(offset,day=7)=>{const d=new Date();return new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+offset,day,12));};
 const pic=(s,n=1)=>Array.from({length:n},(_,i)=>"https://placehold.co/800x520/png?text="+encodeURIComponent(s+" "+(i+1)));
 async function main(){
- if(process.env.INTIDO_DEMO_SEED!=="YES"||pwd.length<10) throw Error("Requiere INTIDO_DEMO_SEED=YES e INTIDO_DEMO_PASSWORD de al menos 10 caracteres.");
+ if(process.env.INTIDO_DEMO_SEED!=="YES"||pwd.length<10) throw Error("Requiere INTIDO_DEMO_SEED=YES y contraseña de 10+ caracteres.");
  const other=await db.usuario.count({where:{correo:{not:{startsWith:prefix}}}});
  if(other) throw Error("ABORTADO: "+other+" usuarios NO demo. Crear una BD exclusiva de ensayo.");
  // PRECAUCIÓN: reinicia solo la base confirmada como exclusiva de usuarios demo.
@@ -115,7 +115,7 @@ async function main(){
  const finish=await active("confirmar","sofia","valeria");
  await prod("crud","ana","Libros","CRUD Publicación editable");
  console.log(JSON.stringify({ok:true,cuentas:people.map(x=>prefix+x[0]+"@utp.edu.pe"),
-  productos:Object.keys(P).length,casos:{rn01:P.rn01.id,rn02Alta:P.alta.id,rn02Normal:P.normal.id,
+  productos:Object.keys(P).length,claveTemporal:"Intido2026!",casos:{rn01:P.rn01.id,rn02Alta:P.alta.id,rn02Normal:P.normal.id,
   rn04:P.locked.id,rn05:P.electro.id,chat:{intercambioId:chat.id,conversacionId:chat.conversacion.id},
   cancelar:cancel.id,confirmar:finish.id}},null,2));
 }
