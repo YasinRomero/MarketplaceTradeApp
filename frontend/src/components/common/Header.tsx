@@ -1,4 +1,4 @@
-import { Add, KeyboardArrowDown, School } from "@/components/icons";
+import { Add, Close, KeyboardArrowDown, School } from "@/components/icons";
 import { ButtonGhost, ButtonRounded } from "@/components/ui/Button";
 import { ROLES } from "@/lib/constants";
 import { logger } from "@/lib/logger";
@@ -6,7 +6,7 @@ import { useAuthStore } from "@/stores/auth.store";
 import { boxShadows, colors, radius, responsive, spacing, typography } from "@/theme";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 
 export function Header() {
 	const router = useRouter();
@@ -17,6 +17,8 @@ export function Header() {
 	const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
 	const clearSession = useAuthStore((state) => state.clearSession);
 	const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
+	const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+	const [isMobileAccountOpen, setIsMobileAccountOpen] = useState(false);
 
 	const isAdmin = currentUser?.rol === ROLES.ADMINISTRADOR;
 	const fullName = currentUser ? `${currentUser.nombres} ${currentUser.apellidos}`.trim() : "";
@@ -27,17 +29,162 @@ export function Header() {
 		.slice(0, 2)
 		.join("");
 
+	const closeMobileMenu = () => {
+		setIsMobileMenuOpen(false);
+		setIsMobileAccountOpen(false);
+	};
+
 	const handleSignOut = () => {
 		if (currentUser) logger.info(`Usuario cerró sesión: ${currentUser.correo}`);
 		setIsProfileMenuOpen(false);
+		closeMobileMenu();
 		clearSession();
 		router.replace("/auth/login");
 	};
 
 	const handleNavigate = (path: any) => {
 		setIsProfileMenuOpen(false);
+		closeMobileMenu();
 		router.push(path);
 	};
+
+	// On phones and tablets, keep the header to one row. Render navigation in a
+	// full-screen modal so it cannot cover the page while the menu is closed.
+	if (isMobile) {
+		return (
+			<>
+				<View style={styles.compactHeader}>
+					<View style={styles.compactHeaderInner}>
+						<Pressable
+							onPress={() => handleNavigate("/")}
+							accessibilityRole="button"
+							accessibilityLabel="Ir a inicio"
+						>
+							<Text style={styles.compactLogo}>Intido</Text>
+						</Pressable>
+						<Pressable
+							onPress={() => setIsMobileMenuOpen(true)}
+							style={styles.mobileIconButton}
+							accessibilityRole="button"
+							accessibilityLabel="Abrir menú"
+							accessibilityState={{ expanded: isMobileMenuOpen }}
+						>
+							<View style={styles.hamburger} accessibilityElementsHidden>
+								<View style={styles.hamburgerLine} />
+								<View style={styles.hamburgerLine} />
+								<View style={styles.hamburgerLine} />
+							</View>
+						</Pressable>
+					</View>
+				</View>
+
+				<Modal
+					visible={isMobileMenuOpen}
+					animationType="slide"
+					transparent={false}
+					onRequestClose={closeMobileMenu}
+				>
+					<View style={styles.mobileMenuScreen}>
+						<View style={styles.mobileMenuHeader}>
+							<Text style={styles.compactLogo}>Intido</Text>
+							<Pressable
+								onPress={closeMobileMenu}
+								style={styles.mobileIconButton}
+								accessibilityRole="button"
+								accessibilityLabel="Cerrar menú"
+							>
+								<Close size={26} color={colors.text.primary} />
+							</Pressable>
+						</View>
+
+						<ScrollView
+							style={styles.mobileMenuScroll}
+							contentContainerStyle={styles.mobileMenuContent}
+						>
+							<Pressable style={styles.mobileMenuLink} onPress={() => handleNavigate("/marketplace")}>
+								<Text style={styles.mobileMenuLinkText}>Marketplace</Text>
+							</Pressable>
+							<Pressable
+								style={styles.mobileMenuLink}
+								onPress={() => handleNavigate({ pathname: "/", params: { section: "functions" } })}
+							>
+								<Text style={styles.mobileMenuLinkText}>Cómo funciona</Text>
+							</Pressable>
+
+							<View style={styles.mobileSectionDivider} />
+
+							{!isAuthenticated ? (
+								<>
+									<Pressable style={styles.mobileMenuLink} onPress={() => handleNavigate("/auth/login")}>
+										<Text style={styles.mobileMenuLinkText}>Iniciar sesión</Text>
+									</Pressable>
+									<Pressable style={styles.mobileMenuLink} onPress={() => handleNavigate("/auth/login")}>
+										<Text style={styles.mobileMenuLinkText}>Publicar producto</Text>
+									</Pressable>
+								</>
+							) : (
+								<>
+									<Pressable style={styles.mobileMenuLink} onPress={() => handleNavigate("/publish")}>
+										<Text style={styles.mobileMenuLinkText}>Publicar producto</Text>
+									</Pressable>
+									<Pressable
+										style={styles.mobileMenuLink}
+										onPress={() => setIsMobileAccountOpen((open) => !open)}
+										accessibilityRole="button"
+										accessibilityLabel="Opciones de cuenta"
+										accessibilityState={{ expanded: isMobileAccountOpen }}
+									>
+										<View style={styles.mobileAccountToggle}>
+											<Text numberOfLines={1} style={styles.mobileMenuLinkText}>
+												{fullName || "Mi cuenta"}
+											</Text>
+											<View style={isMobileAccountOpen ? styles.mobileArrowOpen : undefined}>
+												<KeyboardArrowDown size={24} color={colors.text.primary} />
+											</View>
+										</View>
+									</Pressable>
+
+									{isMobileAccountOpen && (
+										<View style={styles.mobileSubmenu}>
+											<Pressable style={styles.mobileSubmenuLink} onPress={() => handleNavigate("/profile")}>
+												<Text style={styles.mobileSubmenuText}>Mi perfil</Text>
+											</Pressable>
+											<Pressable style={styles.mobileSubmenuLink} onPress={() => handleNavigate("/publications")}>
+												<Text style={styles.mobileSubmenuText}>Mis publicaciones</Text>
+											</Pressable>
+											<Pressable style={styles.mobileSubmenuLink} onPress={() => handleNavigate("/requests")}>
+												<Text style={styles.mobileSubmenuText}>Mis solicitudes</Text>
+											</Pressable>
+											{isAdmin && (
+												<>
+													<Text style={styles.mobileAdminLabel}>Panel de administración</Text>
+													<Pressable style={styles.mobileSubmenuLink} onPress={() => handleNavigate("/admin/categories")}>
+														<Text style={styles.mobileSubmenuText}>Categorías</Text>
+													</Pressable>
+													<Pressable style={styles.mobileSubmenuLink} onPress={() => handleNavigate("/admin/locations")}>
+														<Text style={styles.mobileSubmenuText}>Sedes</Text>
+													</Pressable>
+													<Pressable style={styles.mobileSubmenuLink} onPress={() => handleNavigate("/admin/users")}>
+														<Text style={styles.mobileSubmenuText}>Usuarios</Text>
+													</Pressable>
+													<Pressable style={styles.mobileSubmenuLink} onPress={() => handleNavigate("/admin/metrics")}>
+														<Text style={styles.mobileSubmenuText}>Métricas de negocio</Text>
+													</Pressable>
+												</>
+											)}
+											<Pressable style={styles.mobileSubmenuLink} onPress={handleSignOut}>
+												<Text style={styles.mobileSubmenuText}>Cerrar sesión</Text>
+											</Pressable>
+										</View>
+									)}
+								</>
+							)}
+						</ScrollView>
+					</View>
+				</Modal>
+			</>
+		);
+	}
 
 	return (
 		<View style={[styles.header, isMobile && styles.mobileHeader]}>
@@ -366,6 +513,122 @@ const styles = StyleSheet.create({
 		textTransform: "uppercase",
 	},
 
+
+	// Compact navigation for screens below 1024px (phones + tablets).
+	compactHeader: {
+		width: "100%",
+		height: 72,
+		justifyContent: "center",
+		paddingHorizontal: spacing.xl,
+		backgroundColor: colors.background.surface,
+		borderBottomWidth: 1,
+		borderBottomColor: colors.border.default,
+	},
+	compactHeaderInner: {
+		width: "100%",
+		maxWidth: 1232,
+		alignSelf: "center",
+		flexDirection: "row",
+		alignItems: "center",
+		justifyContent: "space-between",
+	},
+	compactLogo: {
+		fontFamily: typography.family,
+		fontSize: 28,
+		fontWeight: typography.weight.bold,
+		color: colors.text.primary,
+	},
+	mobileIconButton: {
+		width: 44,
+		height: 44,
+		alignItems: "center",
+		justifyContent: "center",
+		backgroundColor: "transparent",
+	},
+	hamburger: {
+		width: 24,
+		gap: 5,
+	},
+	hamburgerLine: {
+		width: 24,
+		height: 2,
+		borderRadius: 1,
+		backgroundColor: colors.text.primary,
+	},
+	mobileMenuScreen: {
+		flex: 1,
+		backgroundColor: colors.background.surface,
+	},
+	mobileMenuHeader: {
+		height: 72,
+		paddingHorizontal: spacing.xl,
+		flexDirection: "row",
+		alignItems: "center",
+		justifyContent: "space-between",
+		borderBottomWidth: 1,
+		borderBottomColor: colors.border.default,
+	},
+	mobileMenuScroll: {
+		flex: 1,
+	},
+	mobileMenuContent: {
+		paddingHorizontal: spacing.xl,
+		paddingTop: spacing.lg,
+		paddingBottom: spacing["4xl"],
+	},
+	mobileMenuLink: {
+		minHeight: 56,
+		justifyContent: "center",
+	},
+	mobileMenuLinkText: {
+		fontFamily: typography.family,
+		fontSize: typography.size.md,
+		lineHeight: typography.lineHeight.xl,
+		fontWeight: typography.weight.medium,
+		color: colors.text.primary,
+	},
+	mobileSectionDivider: {
+		height: 1,
+		backgroundColor: colors.border.default,
+		marginVertical: spacing.lg,
+	},
+	mobileAccountToggle: {
+		flexDirection: "row",
+		alignItems: "center",
+		justifyContent: "space-between",
+		gap: spacing.md,
+	},
+	mobileArrowOpen: {
+		transform: [{ rotate: "180deg" }],
+	},
+	mobileSubmenu: {
+		marginTop: spacing.xs,
+		marginLeft: spacing.sm,
+		paddingLeft: spacing.lg,
+		borderLeftWidth: 1,
+		borderLeftColor: colors.border.default,
+	},
+	mobileSubmenuLink: {
+		minHeight: 48,
+		justifyContent: "center",
+	},
+	mobileSubmenuText: {
+		fontFamily: typography.family,
+		fontSize: typography.size.base,
+		lineHeight: typography.lineHeight.xl,
+		fontWeight: typography.weight.regular,
+		color: colors.text.primary,
+	},
+	mobileAdminLabel: {
+		fontFamily: typography.family,
+		fontSize: typography.size.xs,
+		lineHeight: typography.lineHeight.lg,
+		fontWeight: typography.weight.semibold,
+		color: colors.text.secondary,
+		textTransform: "uppercase",
+		paddingTop: spacing.lg,
+		paddingBottom: spacing.xs,
+	},
 	mobileHeader: {
 		paddingHorizontal: spacing.lg,
 		paddingTop: spacing.lg,
