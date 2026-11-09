@@ -1,5 +1,5 @@
 /**
- * INTIDO: seed de sustentación; SOLO para una BD desechable y aislada.
+ * INTIDO: prepara una BD desechable con casos a un paso de evidenciar las reglas.
  * Elimina y reconstruye datos SOLO si todas las cuentas corresponden a los usuarios de presentación.
  * Requiere INTIDO_DEMO_SEED=YES. Contraseña desechable por defecto: Demo1234.
  */
@@ -56,7 +56,7 @@ async function main(){
  await req("rn01-normal","luis","rn01","lu1",{date:m(0,3)});
  // Ana enviará la solicitud CERCANA desde la interfaz durante la exposición.
  // RN02: NORMAL con 2 pendientes y ALTA con 3.
- await prod("alta","carlos","Electrónica","RN02 Calculadora de alta demanda");
+ await prod("alta","carlos","Electrónica","RN02 Calculadora científica");
  await prod("an2","ana","Libros","RN02 Álgebra Ana");
  await prod("pe2","pedro","Libros","RN02 Libro Pedro");
  await prod("so2","sofia","Accesorios","RN02 Mochila Sofía");
@@ -90,13 +90,15 @@ async function main(){
  await prod("ini-off1","inicial","Libros","RN03 Oferta Elena 1");
  await prod("ini-off2","inicial","Libros","RN03 Oferta Elena 2");
  await req("ini-p1","inicial","ini-target1","ini-off1");
- await req("ini-p2","inicial","ini-target2","ini-off2");
+ // Elena enviará la segunda solicitud durante la demostración y llegará a 2/2.
+ await prod("ini-target3","pedro","Accesorios","RN03 Tercera propuesta bloqueada");
  // RN04 categoría libre vs obligatoria.
- await prod("locked","luis","Libros","RN04 Libro solo misma categoría",{only:true});
+ // Luis activará "Solo misma categoría" desde la edición durante la exposición.
+ await prod("locked","luis","Libros","RN04 Libro configurable de Luis");
  await prod("book","mateo","Libros","RN04 Libro compatible de Mateo");
  await prod("bag","mateo","Accesorios","RN04 Mochila incompatible de Mateo");
  await prod("unlocked","luis","Libros","RN04 Libro sin restricción");
- // RN05, contrastar formulario de 1 imagen contra este electrónico de 3.
+ // RN-05: Sofía editará los audífonos con 3 fotos, quitará dos y verá el bloqueo.
  await prod("electro","sofia","Electrónica","RN05 Audífonos tres fotografías");
  await prod("bag1","sofia","Accesorios","RN05 Mochila una fotografía");
  // Un intercambio activo de CHAT, más otros dos independientes para confirmar/cancelar.
@@ -138,6 +140,9 @@ async function main(){
  console.log(JSON.stringify({ok:true,cuentas:people.map(x=>x[0]+"@utp.edu.pe"),
   productos:Object.keys(P).length,claveTemporal:pwd,casos:{rn01:P.rn01.id,rn02Alta:P.alta.id,rn02Normal:P.normal.id,
   rn04:P.locked.id,rn05:P.electro.id,chat:{intercambioId:chat.id,conversacionId:chat.conversacion.id},
-  cancelar:cancel.id,confirmar:finish.id}},null,2));
+  cancelar:cancel.id,confirmar:finish.id,
+  rn03:{segundo:P["ini-target2"].id,tercero:P["ini-target3"].id},
+  rn04:{producto:P.locked.id,libro:P.book.id,mochila:P.bag.id},
+  rn05:{electronica:P.electro.id}}},null,2));
 }
 main().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>db.$disconnect());
