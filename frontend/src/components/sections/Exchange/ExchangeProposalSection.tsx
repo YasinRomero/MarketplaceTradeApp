@@ -140,7 +140,7 @@ export function ExchangeProposalSection({ productId, style }: ExchangeProposalSe
 				{/* RN-04: Informar la preferencia del dueño antes de enviar. */}
 				{targetProduct.soloMismaCategoria && <Message title="Solo misma categoría" message="El dueño solo recibe propuestas con artículos de la misma categoría." />}
 				{pendingCapacity && (
-					<Text style={styles.detail}>Solicitudes pendientes: {pendingCapacity.pendientes} de {pendingCapacity.limite} (nivel {pendingCapacity.nivelParticipacion}).</Text>
+					<Text style={styles.detail}>Solicitudes pendientes: {pendingCapacity.pendientes} de {pendingCapacity.limite}.</Text>
 				)}
 				{hasReachedLimit && (
 					<Message title="Límite de solicitudes alcanzado" message="Retira una solicitud pendiente o espera que se resuelva antes de enviar otra." />
