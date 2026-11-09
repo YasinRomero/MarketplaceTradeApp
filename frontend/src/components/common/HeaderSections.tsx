@@ -175,11 +175,15 @@ const styles = StyleSheet.create({
 	},
 
 	content: {
+		flex: 1,
+		minWidth: 0,
 		flexShrink: 1,
 		alignItems: "flex-start",
 	},
 
 	title: {
+		width: "100%",
+		flexShrink: 1,
 		fontFamily: typography.family,
 		fontWeight: typography.weight.bold,
 		color: colors.text.primary,
