@@ -1,69 +1,128 @@
-# INTIDO — despliegue con Docker
+# INTIDO — Docker y dos máquinas virtuales
 
-Rama `deploy/docker`. Derivada de `feat/final-business-rules-observability-20261104`.
+Rama `deploy/docker`, derivada de `feat/final-business-rules-observability-20261104`.
 
-## Estructura
+El criterio Full Stack de la rúbrica exige **frontend y backend en dos servidores distintos**.
+La solución despliega **VM A = API Express/Socket.IO + PostgreSQL** y
+**VM B = frontend Expo Web servido por Nginx**. PostgreSQL **no** necesita una VM independiente.
+
+## Archivos
+
 ```text
-.
-├── frontend/          Expo Router, React Native Web, Dockerfile, nginx.conf
-├── backend/           Express, Socket.IO, Prisma 6, Dockerfile
-├── docker-compose.yml
-├── .env.example
+./
+├── frontend/
+│   ├── Dockerfile
+│   ├── nginx.conf
+│   └── src/ ...
+├── backend/
+│   ├── Dockerfile
+│   ├── prisma/
+│   └── src/ ...
+├── compose.vm-a.yml       # API + PostgreSQL
+├── compose.vm-b.yml       # Expo Web únicamente
+├── docker-compose.yml     # todo en UNA máquina: solo desarrollo local
+├── .env.vm-a.example
+├── .env.vm-b.example
 └── README.md
 ```
 
-## Levantar los tres servicios en una máquina
+## Despliegue distribuido para la exposición
 
-1. `cp .env.example .env`. Cambia la contraseña de PostgreSQL y JWT_SECRET.
-2. `docker compose up --build -d`.
-3. `docker compose ps` y `docker compose logs -f backend`.
-4. Web: http://localhost:8081 ; API: http://localhost:3001/api/health.
+Se deben utilizar dos máquinas virtuales con Docker y Docker Compose, ambas accesibles
+por la red. Copia la rama `deploy/docker` en las dos. **No uses**
+`docker-compose.yml` para la evaluación de dos servidores: es el modo local.
 
-`db-init` sincroniza el esquema Prisma con **una BD nueva** antes de iniciar Express; no ejecuta datos de demostración automáticamente. Si deseas datos demo:
-
-```bash
-docker compose run --rm backend node prisma/seed.js
-```
-
-Las cuentas demo son para entornos de prueba: nunca ejecutar ese seed en producción real.
-
-## Despliegue en DOS servidores (rúbrica)
-
-La demo de un único host Docker no equivale a dos servidores independientes.
-
-**VM A (frontend):** copia el repositorio y ajusta en `.env`:
-- `EXPO_PUBLIC_API_URL=http://IP_O_DOMINIO_VM_B:3001` (**visible desde el navegador**).
-- `docker compose build frontend && docker compose up -d --no-deps frontend`.
-
-**VM B (backend + DB):** copia el repositorio y ajusta:
-- `CORS_ORIGINS=http://IP_O_DOMINIO_VM_A:8081` (origen real del navegador).
-- `JWT_SECRET`, `POSTGRES_PASSWORD` seguros.
-- `docker compose up --build -d db db-init backend`.
-
-No abras el puerto de PostgreSQL al público; Compose no publica el puerto 5432.
-Permite tráfico HTTP al puerto 3001 en la VM B únicamente desde los clientes autorizados o despliega HTTPS/reverse proxy. 
-La URL del backend queda integrada durante `docker build`; si cambia, **reconstruye el frontend**.
-Socket.IO usa el mismo origen de API y WebSockets en el puerto 3001.
-
-## Desarrollo sin Docker
+### VM A: backend + PostgreSQL
 
 ```bash
-cd backend && npm install && npx prisma generate && npm run dev
-# segunda terminal
-cd frontend && npm install && npm run web
+git switch deploy/docker
+cp .env.vm-a.example .env
+# Edita .env: POSTGRES_PASSWORD, JWT_SECRET y CORS_ORIGINS
+docker compose --env-file .env -f compose.vm-a.yml up --build -d
+docker compose --env-file .env -f compose.vm-a.yml ps
+docker compose --env-file .env -f compose.vm-a.yml logs -f backend
 ```
 
-Desde `frontend/` el script `npm run server` ejecuta el backend ubicado en `../backend`.
+Configura `CORS_ORIGINS=http://IP_VM_B:8081` usando la IP/dominio que verá el
+navegador. Los logs de Express/Socket.IO/Pino saldrán en la VM A. Prisma conecta a
+PostgreSQL mediante el nombre interno `db:5432` (red privada Docker), sin publicar 5432.
 
-## Persistencia y seguridad
+**Primera inicialización:** el servicio `db-init` ejecuta `prisma db push`
+después del healthcheck de PostgreSQL y antes del backend. Se diseñó para
+una **base nueva de demostración**; no sustituye migraciones versionadas de producción.
 
-- PostgreSQL persiste en el volumen `intido_pgdata`.
-- `docker compose down` mantiene datos. **No uses `down -v`** si quieres conservarlos.
-- El backend emplea Prisma 6 y no dispone de `prisma/migrations` versionadas.
-  `prisma db push` es adecuado aquí para crear el esquema de una base vacía para la demo;
-  en producción real deben crearse migraciones versionadas y usar `prisma migrate deploy`.
-- Evita símbolos especiales sin codificar en `POSTGRES_PASSWORD`, ya que se usa en una URL SQL.
-- Cambia `LOG_FORMAT=json` si prefieres logs estructurados en producción.
-- R2 solo tiene variables preparadas; no se activa automáticamente.
-- Los servicios deben probarse con Docker disponible: esta rama configura los contenedores,
-  pero no prueba por sí sola el despliegue en dos VMs.
+Opcional, si quieres cuentas y registros de demostración en una BD nueva:
+```bash
+docker compose --env-file .env -f compose.vm-a.yml run --rm backend node prisma/seed.js
+```
+Este seed crea cuentas de ejemplo con contraseña conocida: **no usar en producción real**.
+
+### VM B: solo frontend web
+
+```bash
+git switch deploy/docker
+cp .env.vm-b.example .env
+# Edita EXPO_PUBLIC_API_URL=http://IP_VM_A:3001
+docker compose --env-file .env -f compose.vm-b.yml up --build -d
+docker compose --env-file .env -f compose.vm-b.yml ps
+```
+
+Abre `http://IP_VM_B:8081`. El navegador hace peticiones directamente a
+`http://IP_VM_A:3001/api` y abre el Socket.IO de la VM A, no a localhost.
+**EXPO_PUBLIC_API_URL se incorpora en la compilación de Expo**, así que si cambia la IP
+de VM A hay que reconstruir: `docker compose --env-file .env -f compose.vm-b.yml up --build -d`.
+
+### Puertos y conectividad
+
+| Origen | Destino | Puerto | Qué muestra |
+| --- | --- | --- | --- |
+| Navegador | VM B | 8081 TCP | Expo Web / Nginx |
+| Navegador | VM A | 3001 TCP | REST y Socket.IO/WebSocket |
+| Backend (Docker, VM A) | PostgreSQL (VM A) | 5432 interno | Consultas Prisma |
+| VM B | PostgreSQL | ninguno | No se necesita |
+
+**Importante:** el backend recibe peticiones **directamente del navegador**;
+no basta con abrir el puerto 3001 solamente para la IP de VM B. Configura los firewalls
+de ambas VMs para que el navegador de la exposición alcance ambos puertos.
+No publiques el 5432. Si la página de VM B usa HTTPS, la API de VM A
+también debe usar HTTPS/WSS (evitar contenido mixto). Para una demo con HTTP, ambos
+orígenes deben utilizar HTTP y tener conectividad.
+
+### Evidencias que exige la rúbrica
+
+1. En cada VM: `hostname` y `ip -br a` para identificar máquinas distintas.
+2. En VM A: `docker compose --env-file .env -f compose.vm-a.yml ps`,
+   `docker compose --env-file .env -f compose.vm-a.yml logs -f backend`.
+3. En VM B: `docker compose --env-file .env -f compose.vm-b.yml ps`.
+4. En el navegador: pestaña Network con peticiones a
+   `http://IP_VM_A:3001/api/productos`, login JWT y mensajes por Socket.IO.
+5. Comparar `X-Request-ID` de la respuesta HTTP con `requestId` del log Pino.
+6. Abrir métricas de negocio y contrastar los totales mensuales con PostgreSQL.
+
+### Conservación de datos
+
+PostgreSQL utiliza el volumen persistente `pgdata` en **VM A**.
+No uses `docker compose down -v` si quieres conservar la BD.
+Para detener servicios sin borrar volúmenes:
+`docker compose --env-file .env -f compose.vm-a.yml down`.
+
+## Desarrollo en una sola máquina (opcional)
+
+```bash
+cp .env.example .env
+# configurar secretos locales
+docker compose up --build -d
+```
+Esto inicia frontend, backend y PostgreSQL en un mismo host:
+**no demuestra el requisito de dos servidores**.
+
+## Limitaciones existentes
+
+- El frontend usa `npm install` durante Docker build porque su
+  `package-lock.json` heredado no incluye todas las dependencias actuales.
+- El backend aún no tiene migraciones Prisma versionadas:
+  usa `prisma db push` sobre una BD nueva de demo; la migración formal debe prepararse
+  antes de un despliegue productivo.
+- Cloudflare R2 tiene variables declaradas pero no integración activa en la rama.
+- La configuración está versionada en GitHub; los contenedores se deben compilar y
+  verificar realmente en las VMs antes de afirmar que el despliegue funciona.

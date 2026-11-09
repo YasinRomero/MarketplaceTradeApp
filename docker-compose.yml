@@ -67,7 +67,7 @@ services:
     restart: unless-stopped
     ports:
       - "8081:80"
-    # Sin depends_on: se puede desplegar en VM A aunque API/DB estén en VM B.
+    # Sin depends_on: VM B puede desplegar el frontend por separado de VM A.
 
 volumes:
   intido_pgdata:
