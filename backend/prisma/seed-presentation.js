@@ -54,7 +54,7 @@ async function main(){
  await prod("lu1","luis","Accesorios","RN01 Mochila Luis");
  await prod("an1","ana","Accesorios","RN01 Cuaderno Ana");
  await req("rn01-normal","luis","rn01","lu1",{date:m(0,3)});
- await req("rn01-cercana","ana","rn01","an1",{date:m(0,5)});
+ // Ana enviará la solicitud CERCANA desde la interfaz durante la exposición.
  // RN02: NORMAL con 2 pendientes y ALTA con 3.
  await prod("alta","carlos","Electrónica","RN02 Calculadora de alta demanda");
  await prod("an2","ana","Libros","RN02 Álgebra Ana");
@@ -62,8 +62,7 @@ async function main(){
  await prod("so2","sofia","Accesorios","RN02 Mochila Sofía");
  await req("alto-a","ana","alta","an2");
  await req("alto-p","pedro","alta","pe2");
- await req("alto-s","sofia","alta","so2");
- await db.producto.update({where:{id:P.alta.id},data:{nivelDemanda:"ALTA"}});
+ // Sofía enviará la tercera solicitud: el backend actualizará la demanda a ALTA.
  await prod("normal","valeria","Libros","RN02 Manual demanda normal");
  await prod("lu2","luis","Libros","RN02 Manual Luis");
  await prod("ma2","mateo","Accesorios","RN02 Estuche Mateo");
