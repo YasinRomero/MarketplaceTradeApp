@@ -53,6 +53,7 @@ export function DescriptionAcademicContextCard({
 const styles = StyleSheet.create({
 	card: {
 		width: "100%",
+		minWidth: 0,
 		padding: spacing.xl,
 		gap: spacing.lg,
 		backgroundColor: colors.background.surface,
@@ -62,6 +63,7 @@ const styles = StyleSheet.create({
 	},
 	content: {
 		width: "100%",
+		minWidth: 0,
 		gap: spacing.lg,
 	},
 	description: {
