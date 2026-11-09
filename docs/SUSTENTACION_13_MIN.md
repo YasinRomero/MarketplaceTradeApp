@@ -19,7 +19,7 @@ Si el ensayo ya tiene productos, solicitudes, intercambios y mensajes, **NO vuel
 
 ```bash
 docker compose build backend
-docker compose run --rm backend node prisma/renombrar-demo.js
+docker compose run --rm -e INTIDO_DEMO_MIGRATE=YES backend node prisma/migrate-presentation-accounts.js
 ```
 
 Esto cambia las cuentas del formato `d-ana@utp.edu.pe` a `ana@utp.edu.pe` (y los demás nombres) y establece la contraseña temporal `Demo1234` conservando los IDs y vínculos. La base debe ser la del ensayo. Si aparece un conflicto de correos, no elimines registros: revísalo primero.
@@ -40,7 +40,7 @@ cp frontend/.env.example frontend/.env
 
 Editar `backend/.env` con `POSTGRES_PASSWORD` y `JWT_SECRET` únicos de la demo y el origen **exacto** `CORS_ORIGINS=http://localhost:8081`. Establecer `EXPO_PUBLIC_API_URL=http://localhost:3001` en `frontend/.env`.
 
-**Importante:** usar un PostgreSQL Docker nuevo/exclusivo para estos ensayos. No ejecutar el seed en BD compartida. El seed restablece los registros de ensayo y se niega a hacerlo si existen cuentas ajenas al prefijo ``. Si anteriormente se ejecutó el seed básico `prisma/seed.js` y existen `ana@utp.edu.pe`, `admin@utp.edu.pe` u otras cuentas ajenas, la protección detendrá la carga: no borres tus datos; usa un entorno de BD de ensayo independiente.
+**Importante:** usar un PostgreSQL Docker nuevo/exclusivo para estos ensayos. No ejecutar el seed en BD compartida. El seed restablece los registros de ensayo y se niega a hacerlo si existen cuentas ajenas a las 11 direcciones del ensayo (con y sin `d-`). Si anteriormente se ejecutó el seed básico `prisma/seed.js` y existen `ana@utp.edu.pe`, `admin@utp.edu.pe` u otras cuentas ajenas, la protección detendrá la carga: no borres tus datos; usa un entorno de BD de ensayo independiente.
 
 **Terminal 1 — Backend y base**:
 
@@ -55,7 +55,7 @@ curl http://localhost:3001/api/health
 
 ```bash
 cd backend
-docker compose run --rm -e INTIDO_DEMO_SEED=YES backend node prisma/seepresentation.js
+docker compose run --rm -e INTIDO_DEMO_SEED=YES backend node prisma/seed-presentation.js
 ```
 
 La contraseña descartable por defecto es `Demo1234`. El seed imprime los IDs de los productos y del chat; anótalos en los enlaces previos al ensayo.
