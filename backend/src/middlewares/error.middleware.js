@@ -1,4 +1,5 @@
 import { ZodError } from "zod";
+import multer from "multer";
 import { logger } from "../utils/logger.js";
 
 export const notFound = (req, _res, next) => {
@@ -9,6 +10,9 @@ export const notFound = (req, _res, next) => {
 
 export const errorHandler = (error, req, res, _next) => {
   logger.warn({ event: "http.error", requestId: req.requestId, status: error.status ?? 500, code: error.code ?? error.name }, "Request failed");
+  if (error instanceof multer.MulterError) {
+    return res.status(400).json({ message: error.code === "LIMIT_FILE_SIZE" ? "La imagen no debe superar 5 MB." : "No se pudo procesar el archivo." });
+  }
   if (error instanceof ZodError) {
     return res.status(400).json({
       message: "Datos inválidos.",
