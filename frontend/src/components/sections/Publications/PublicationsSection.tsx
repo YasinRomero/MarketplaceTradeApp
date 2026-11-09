@@ -24,7 +24,7 @@ export function PublicationsSection({ style }: PublicationsSectionProps) {
 	const currentUser = useAuthStore((state) => state.currentUser);
 	const [products, setProducts] = useState<ProductType[]>([]);
 	const [isLoading, setIsLoading] = useState(false);
-	const [hidingProductId, setHidingProductId] = useState<ApiId | null>(null);
+	const [changingVisibilityId, setChangingVisibilityId] = useState<ApiId | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [success, setSuccess] = useState<string | null>(null);
 
@@ -56,28 +56,29 @@ export function PublicationsSection({ style }: PublicationsSectionProps) {
 		};
 	}, [currentUser]);
 
-	const handleHide = async (product: ProductType) => {
-		if (!currentUser || hidingProductId !== null || !product.estaVisible) return;
+	const handleVisibilityChange = async (product: ProductType) => {
+		if (!currentUser || changingVisibilityId !== null || product.estado !== "DISPONIBLE") return;
 		setError(null);
 		setSuccess(null);
-		setHidingProductId(product.id);
+		setChangingVisibilityId(product.id);
 
+		const action = product.estaVisible ? "ocultar" : "mostrar";
 		try {
 			const updatedProduct = ProductSchema.parse(
-				await Api<ProductType>(`/productos/${encodeURIComponent(String(product.id))}/ocultar`, {
+				await Api<ProductType>(`/productos/${encodeURIComponent(String(product.id))}/${action}`, {
 					method: "PATCH",
 				}),
 			);
 			setProducts((current) =>
 				current.map((item) => (String(item.id) === String(updatedProduct.id) ? updatedProduct : item)),
 			);
-			setSuccess(`La publicación "${updatedProduct.titulo}" ahora está oculta.`);
-		} catch (hideError) {
-			const message = hideError instanceof Error ? hideError.message : "No se pudo ocultar la publicación.";
+			setSuccess(`La publicación "${updatedProduct.titulo}" ahora está ${updatedProduct.estaVisible ? "visible" : "oculta"}.`);
+		} catch (changeError) {
+			const message = changeError instanceof Error ? changeError.message : "No se pudo actualizar la visibilidad.";
 			setError(message);
-			logger.error("No se pudo ocultar la publicación", hideError);
+			logger.error("No se pudo actualizar la visibilidad de la publicación", changeError);
 		} finally {
-			setHidingProductId(null);
+			setChangingVisibilityId(null);
 		}
 	};
 
@@ -110,11 +111,15 @@ export function PublicationsSection({ style }: PublicationsSectionProps) {
 									<Text style={styles.description}>{product.descripcion}</Text>
 									<View style={styles.actions}>
 										<ButtonOutline onPress={() => router.push({ pathname: "/product/[id]", params: { id: String(product.id) } })}>Ver</ButtonOutline>
-										{product.estaVisible && <ButtonRounded onPress={() => router.push({ pathname: "/publish", params: { productId: String(product.id) } })}>Editar</ButtonRounded>}
-										{product.estaVisible && (
-											<ButtonOutline disabled={hidingProductId !== null} onPress={() => void handleHide(product)}>
-												{String(hidingProductId) === String(product.id) ? "Ocultando..." : "Ocultar"}
-											</ButtonOutline>
+										{product.estado === "DISPONIBLE" && (
+											<>
+												<ButtonRounded onPress={() => router.push({ pathname: "/publish", params: { productId: String(product.id) } })}>Editar</ButtonRounded>
+												<ButtonOutline disabled={changingVisibilityId !== null} onPress={() => void handleVisibilityChange(product)}>
+													{String(changingVisibilityId) === String(product.id)
+														? "Actualizando..."
+														: product.estaVisible ? "Ocultar" : "Mostrar"}
+												</ButtonOutline>
+											</>
 										)}
 									</View>
 								</View>
