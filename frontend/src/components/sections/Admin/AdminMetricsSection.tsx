@@ -178,13 +178,13 @@ export function AdminMetricsSection() {
 				{!isLoading && !error && (
 					<View style={styles.metricsGrid}>
 						<MetricSeries
-							title="F-26 · Publicaciones creadas por mes"
+							title="Publicaciones creadas por mes"
 							description="Proceso 1 · Gestión de publicaciones"
 							kind="barras"
 							data={publications}
 						/>
 						<MetricSeries
-							title="F-27 · Intercambios finalizados por mes"
+							title="Intercambios finalizados por mes"
 							description="Proceso 2 · Gestión de solicitudes e intercambios"
 							kind="linea"
 							data={exchanges}
