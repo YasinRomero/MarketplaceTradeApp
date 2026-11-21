@@ -23,10 +23,16 @@ export async function requestMarketplaceNotificationPermission(): Promise<boolea
 	if (Platform.OS === "web") return false;
 	try {
 		if (Platform.OS === "android") {
-			await Notifications.setNotificationChannelAsync("intercambios", {
-				name: "Intercambios y mensajes",
-				importance: Notifications.AndroidImportance.DEFAULT,
-			});
+			try {
+				await Notifications.setNotificationChannelAsync("intercambios", {
+					name: "Intercambios y mensajes",
+					importance: Notifications.AndroidImportance.DEFAULT,
+				});
+			} catch (error) {
+				// Algunas versiones de Expo Go rechazan la creación de canales.
+				// Aun así, consultar el permiso y probar una notificación local puede funcionar.
+				logger.warn("No se pudo crear el canal de notificaciones Android", error);
+			}
 		}
 		let permission = await Notifications.getPermissionsAsync();
 		if (!permission.granted && permission.canAskAgain) {
@@ -43,13 +49,13 @@ export async function requestMarketplaceNotificationPermission(): Promise<boolea
 	}
 }
 
-export async function showMarketplaceNotification(event: MarketplaceNotification): Promise<void> {
-	if (Platform.OS === "web") return;
+export async function showMarketplaceNotification(event: MarketplaceNotification): Promise<boolean> {
+	if (Platform.OS === "web") return false;
 	try {
 		const granted = await Notifications.getPermissionsAsync();
 		if (!granted.granted) {
 			logger.warn("Evento recibido sin permiso para notificar");
-			return;
+			return false;
 		}
 		await Notifications.scheduleNotificationAsync({
 			content: {
@@ -60,7 +66,9 @@ export async function showMarketplaceNotification(event: MarketplaceNotification
 			trigger: null,
 		});
 		logger.info("Notificación local del marketplace presentada");
+		return true;
 	} catch (error) {
 		logger.error("Falló la notificación local del marketplace", error);
+		return false;
 	}
 }

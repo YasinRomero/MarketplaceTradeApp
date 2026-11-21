@@ -9,7 +9,7 @@ import { useAuthStore } from "@/stores/auth.store";
 import { router } from "expo-router";
 import * as Notifications from "expo-notifications";
 import { useEffect } from "react";
-import { Platform } from "react-native";
+import { Alert, Platform } from "react-native";
 import { io } from "socket.io-client";
 
 const allowedUrls = (url: unknown): url is string =>
@@ -28,7 +28,18 @@ export function MarketplaceNotificationBridge() {
 		const socket = io(API_ORIGIN, { auth: { token }, transports: ["websocket"] });
 		socket.on("marketplace:notification", (event: MarketplaceNotification) => {
 			if (!event || typeof event.title !== "string" || typeof event.body !== "string") return;
-			void showMarketplaceNotification(event);
+			void showMarketplaceNotification(event).then((shown) => {
+				if (!shown && active) {
+					// Visible fallback for Expo Go when its native notification module fails.
+					// This is an in-app alert, not an Android system notification.
+					Alert.alert(event.title, event.body, [
+						{ text: "Cerrar", style: "cancel" },
+						...(allowedUrls(event.url)
+							? [{ text: "Ver", onPress: () => router.push(event.url as never) }]
+							: []),
+					]);
+				}
+			});
 		});
 		socket.on("connect_error", (error) => {
 			logger.warn("Canal de notificaciones no disponible", error.message);

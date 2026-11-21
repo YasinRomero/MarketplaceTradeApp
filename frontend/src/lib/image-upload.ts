@@ -1,6 +1,8 @@
 import { API_ORIGIN, API_URL } from "./api-config";
 import { useAuthStore } from "@/stores/auth.store";
 import type { ImagePickerAsset } from "expo-image-picker";
+import { File as ExpoFile } from "expo-file-system";
+import { fetch as expoFetch } from "expo/fetch";
 import { logger } from "@/lib/logger";
 
 export async function uploadProductImage(file: File): Promise<string> {
@@ -38,7 +40,7 @@ export async function uploadProductImage(file: File): Promise<string> {
 	return `${API_ORIGIN}${data.path}`;
 }
 
-/** React Native: FormData must receive the URI payload, not a browser File. */
+/** Expo SDK 58: FormData requires a real Blob/File, not React Native's legacy {uri,name,type} object. */
 export async function uploadNativeProductImage(asset: ImagePickerAsset): Promise<string> {
 	const type = asset.mimeType ?? "image/jpeg";
 	if (!["image/jpeg", "image/png", "image/webp"].includes(type)) {
@@ -50,15 +52,15 @@ export async function uploadNativeProductImage(asset: ImagePickerAsset): Promise
 	const token = useAuthStore.getState().token;
 	if (!token) throw new Error("Inicia sesión para publicar fotografías.");
 	const extension = type === "image/png" ? "png" : type === "image/webp" ? "webp" : "jpg";
+	const nativeFile = new ExpoFile(asset.uri);
+	if (!nativeFile.exists) {
+		throw new Error("No se encontró la fotografía capturada.");
+	}
 	const form = new FormData();
-	form.append("image", {
-		uri: asset.uri,
-		name: `producto-${Date.now()}.${extension}`,
-		type,
-	} as unknown as Blob);
+	form.append("image", nativeFile, `producto-${Date.now()}.${extension}`);
 	let response: Response;
 	try {
-		response = await fetch(`${API_URL}/imagenes`, {
+		response = await expoFetch(`${API_URL}/imagenes`, {
 			method: "POST",
 			headers: { Authorization: `Bearer ${token}` },
 			body: form,
