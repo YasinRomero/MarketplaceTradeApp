@@ -4,12 +4,14 @@ import { InputWithLabel } from "@/components/common/InputWithLabel";
 import { Message } from "@/components/common/Message";
 import { SelectLabel } from "@/components/common/SelectLabel";
 import { News, Tune } from "@/components/icons";
-import { uploadProductImage } from "@/lib/image-upload";
+import { uploadProductImage, uploadNativeProductImage } from "@/lib/image-upload";
+import * as ImagePicker from "expo-image-picker";
+import { logger } from "@/lib/logger";
 import { ButtonOutline, ButtonRounded } from "@/components/ui/Button";
 import { ApiId } from "@/schemas/product.schema";
 import { colors, radius, responsive, spacing } from "@/theme";
 import { useState } from "react";
-import { Image, Platform, StyleProp, StyleSheet, Switch, Text, useWindowDimensions, View, ViewStyle } from "react-native";
+import { Alert, Image, Linking, Platform, StyleProp, StyleSheet, Switch, Text, useWindowDimensions, View, ViewStyle } from "react-native";
 
 export interface PublicationCategory {
 	id: ApiId;
@@ -95,6 +97,51 @@ export function ProductInformationCard({
 			}
 		};
 		input.click();
+	};
+
+
+	const takeNativePhoto = async (index: number) => {
+		if (Platform.OS === "web" || disabled || uploadingIndex !== null) return;
+		setUploadError(null);
+		try {
+			let permission = await ImagePicker.getCameraPermissionsAsync();
+			if (!permission.granted && permission.canAskAgain) {
+				permission = await ImagePicker.requestCameraPermissionsAsync();
+			}
+			if (!permission.granted) {
+				const message = permission.canAskAgain
+					? "Se necesita el permiso de cámara para fotografiar un producto."
+					: "El acceso a la cámara está bloqueado. Habilítalo desde los ajustes del dispositivo.";
+				setUploadError(message);
+				logger.warn("Permiso de cámara denegado");
+				if (!permission.canAskAgain) {
+					Alert.alert("Permiso de cámara", message, [
+						{ text: "Cancelar", style: "cancel" },
+						{ text: "Abrir ajustes", onPress: () => void Linking.openSettings() },
+					]);
+				}
+				return;
+			}
+			const result = await ImagePicker.launchCameraAsync({
+				mediaTypes: ["images"],
+				allowsEditing: false,
+				quality: 0.7,
+			});
+			if (result.canceled || !result.assets.length) return;
+			const asset = result.assets[0];
+			setUploadingIndex(index);
+			onUploadingChange?.(true);
+			const imageUrl = await uploadNativeProductImage(asset);
+			updateImage(index, imageUrl);
+			setVisibleImages((current) => ({ ...current, [index]: true }));
+			logger.info("Fotografía nativa cargada correctamente");
+		} catch (error) {
+			logger.error("No se pudo capturar o enviar la fotografía", error);
+			setUploadError(error instanceof Error ? error.message : "No se pudo utilizar la cámara.");
+		} finally {
+			setUploadingIndex(null);
+			onUploadingChange?.(false);
+		}
 	};
 
 	const showImage = (index: number) => {
@@ -196,7 +243,7 @@ export function ProductInformationCard({
 			</View>
 
 			<View style={styles.properties}>
-				<HeaderSections size="medium" title="Fotografías del producto" description="Sube imágenes desde tu dispositivo o utiliza URLs." />
+				<HeaderSections size="medium" title="Fotografías del producto" description={Platform.OS === "web" ? "Sube imágenes o utiliza URLs." : "Toma una fotografía con la cámara del dispositivo o utiliza una URL."} />
 				{value.imagenes.map((image, index) => (
 					<View key={`image-${index}`} style={styles.properties}>
 						<View style={[styles.row, isTabletDown && styles.mobileRow]}>
@@ -210,8 +257,8 @@ export function ProductInformationCard({
 								editable={!disabled && uploadingIndex === null}
 								containerStyle={styles.flexField}
 							/>
-							<ButtonRounded disabled={disabled || uploadingIndex !== null} onPress={() => openFilePicker(index)}>
-								{uploadingIndex === index ? "Subiendo..." : "Subir desde dispositivo"}
+							<ButtonRounded disabled={disabled || uploadingIndex !== null} onPress={() => Platform.OS === "web" ? openFilePicker(index) : void takeNativePhoto(index)}>
+								{uploadingIndex === index ? "Subiendo..." : Platform.OS === "web" ? "Subir desde dispositivo" : "Tomar fotografía"}
 							</ButtonRounded>
 							<ButtonOutline disabled={disabled || uploadingIndex !== null} onPress={() =>
 								onChange({ ...value, imagenes: value.imagenes.filter((_, itemIndex) => itemIndex !== index) })

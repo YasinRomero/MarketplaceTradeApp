@@ -129,16 +129,21 @@ export function ChatSection({ reference }: ChatSectionProps) {
 		setIsSending(true);
 		setError(null);
 
-		socket.emit(
+		socket.timeout(10000).emit(
 			"chat:send",
 			{ conversacionId: conversation.id, contenido },
-			(response: { ok: boolean; error?: string }) => {
+			(timeoutError: Error | null, response?: { ok: boolean; error?: string }) => {
+				if (timeoutError) {
+					setIsSending(false);
+					setError("No se recibió confirmación del servidor. Comprueba tu conexión y recarga el chat antes de reintentar.");
+					return;
+				}
 				setIsSending(false);
-				if (response.ok) {
+				if (response?.ok) {
 					setText("");
 					return;
 				}
-				setError(response.error ?? "No se pudo enviar el mensaje.");
+				setError(response?.error ?? "No se pudo enviar el mensaje.");
 			},
 		);
 	};

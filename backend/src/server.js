@@ -5,6 +5,7 @@ import { env, corsOrigins } from "./config/env.js";
 import { prisma } from "./config/prisma.js";
 import { registerChatSocket } from "./sockets/chat.socket.js";
 import { logger } from "./utils/logger.js";
+import { configureMarketplaceNotifications } from "./sockets/marketplace-notifications.js";
 
 const server = http.createServer(app);
 
@@ -16,6 +17,7 @@ const io = new SocketServer(server, {
 });
 
 registerChatSocket(io);
+configureMarketplaceNotifications(io);
 
 server.listen(env.PORT, () => {
   logger.info({ event: "server.started", port: env.PORT, corsOrigins }, "INTIDO API listening");

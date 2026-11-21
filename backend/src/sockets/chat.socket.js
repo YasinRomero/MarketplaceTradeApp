@@ -2,6 +2,7 @@ import { ChatModel } from "../models/chat.model.js";
 import { verifyAccessToken } from "../utils/jwt.js";
 import { AuthModel } from "../models/auth.model.js";
 import { logger } from "../utils/logger.js";
+import { notifyUser } from "./marketplace-notifications.js";
 
 const getToken = (socket) =>
   socket.handshake.auth?.token ||
@@ -24,6 +25,7 @@ export const registerChatSocket = (io) => {
   });
 
   io.on("connection", (socket) => {
+    socket.join(`user:${socket.user.id}`);
     socket.on("chat:join", async ({ conversacionId }, callback = () => {}) => {
       try {
         const conversation = await ChatModel.getConversation(Number(conversacionId));
@@ -62,6 +64,8 @@ export const registerChatSocket = (io) => {
         );
 
         io.to(`conversation:${conversation.id}`).emit("chat:message", message);
+        const otherUserId = exchange.propietarioId === socket.user.id ? exchange.solicitanteId : exchange.propietarioId;
+        notifyUser(otherUserId, "Nuevo mensaje en INTIDO", "Tienes un mensaje sobre un intercambio.", `/chat?type=intercambio&id=${exchange.id}`);
         logger.info({ event: "socket.chat.sent", conversationId: conversation.id, messageId: message.id, userId: socket.user.id }, "Message persisted and delivered");
         callback({ ok: true, message });
       } catch (error) {

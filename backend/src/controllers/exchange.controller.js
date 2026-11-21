@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ExchangeModel } from "../models/exchange.model.js";
 import { ProductModel } from "../models/product.model.js";
 import { HttpError } from "../utils/http-error.js";
+import { notifyUser } from "../sockets/marketplace-notifications.js";
 
 const idSchema = z.coerce.number().int().positive();
 const requestSchema = z.object({
@@ -66,12 +67,14 @@ export const ExchangeController = {
       }
 
       // RN-01: Prioridad por coincidencia de sede.
-      res.status(201).json(await ExchangeModel.createRequest({
+      const created = await ExchangeModel.createRequest({
         usuarioSolicitanteId: req.auth.userId,
         productoSolicitadoId: requestedProduct.id,
         productoOfrecidoId: offeredProduct.id,
         prioridad: req.user.sedeId === requestedProduct.sedeId ? "CERCANA" : "NORMAL"
-      }));
+      });
+      notifyUser(requestedProduct.usuarioId, "Nueva solicitud de intercambio", "Han propuesto un intercambio por uno de tus productos.");
+      res.status(201).json(created);
     } catch (error) {
       next(error);
     }
@@ -95,10 +98,17 @@ export const ExchangeController = {
 
       if (estado === "ACEPTADA") {
         await ExchangeModel.acceptRequest(request);
+        notifyUser(request.usuarioSolicitanteId, "Intercambio aceptado", "Tu propuesta fue aceptada. Revisa tus intercambios.");
         return res.json(await ExchangeModel.getRequest(id));
       }
 
-      res.json(await ExchangeModel.updateRequestStatus(id, estado));
+      const updated = await ExchangeModel.updateRequestStatus(id, estado);
+      if (estado === "RECHAZADA") {
+        notifyUser(request.usuarioSolicitanteId, "Solicitud rechazada", "La otra persona rechazó tu propuesta.");
+      } else if (estado === "RETIRADA") {
+        notifyUser(request.productoSolicitado.usuarioId, "Solicitud retirada", "Han retirado una propuesta de intercambio.");
+      }
+      res.json(updated);
     } catch (error) {
       next(error);
     }

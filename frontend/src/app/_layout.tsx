@@ -1,4 +1,5 @@
 import { useAuthStore } from "@/stores/auth.store";
+import { MarketplaceNotificationBridge } from "@/components/common/MarketplaceNotificationBridge";
 import { useCatalogStore } from "@/stores/catalog.store";
 import { useFonts } from "expo-font";
 import { Slot } from "expo-router";
@@ -27,5 +28,5 @@ export default function RootLayout() {
 
 	if (!loaded && !error) return null;
 
-	return <Slot />;
+	return <><MarketplaceNotificationBridge /><Slot /></>;
 }
