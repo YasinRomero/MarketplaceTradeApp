@@ -12,6 +12,78 @@ Este avance complementa el despliegue web existente sin modificar `deploy/docker
 | Errores y logging | `frontend/src/lib/logger.ts`, `frontend/src/lib/api.ts`, `backend/src/middlewares/error.middleware.js`; timeout del chat | Desconectar API, rechazar permiso, enviar datos inválidos y verificar mensajes/logs |
 | Integración/documentación | Esta guía, código de frontend/backend y pruebas en dispositivo | Mostrar flujo de publicación e intercambio completo |
 
+## Datos mínimos de demostración (APF3)
+
+El seed fue reducido específicamente para la rúbrica APF3:
+
+| Elemento | Estado inicial | Para qué sirve |
+|---|---|---|
+| Ana (`ana.demo@utp.edu.pe`) | Usuaria de Lima Centro | Recibe solicitudes, acepta propuestas y prueba cámara |
+| Luis (`luis.demo@utp.edu.pe`) | Usuario de Lima Norte | Envía solicitudes y mensajes |
+| Libro universitario de Ana | Disponible | Luis puede solicitarlo y emitir la primera notificación |
+| Mochila universitaria de Luis | Disponible | Producto ofrecido por Luis |
+| Libro de chat de Ana | Reservado | Producto de un intercambio ya aceptado |
+| Cuaderno de chat de Luis | Reservado | Producto ofrecido en el intercambio ya aceptado |
+| Solicitud + intercambio + conversación | Aceptada / activo / chat vacío | Permite iniciar mensajes sin configurar otras solicitudes |
+
+Se crean **2 cuentas, 4 productos, 1 solicitud aceptada, 1 intercambio activo y 1 conversación**,
+más dos sedes y tres categorías (Libros, Accesorios, Electrónica). No hay productos
+ni usuarios antiguos del seed destinado a las reglas RN-01 a RN-05 del otro curso.
+
+### Preparar Neon/PostgreSQL de evaluación
+
+Después de configurar `DATABASE_URL` para una base nueva y aislada:
+
+```bash
+cd backend
+npm install
+npx prisma generate
+npx prisma db push
+INTIDO_DEMO_SEED=YES INTIDO_DEMO_PASSWORD='ClaveDemoTemporal123!' node prisma/seed.js
+```
+
+La variable de contraseña es **una clave temporal de ejemplo**. Usa una clave
+propia para la demostración; no la guardes en Git ni reutilices contraseñas.
+El seed es idempotente y no borra ni reescribe cuentas/productos existentes.
+Si ya usaste o alteraste un escenario, el seed no lo reinicializa.
+Se recomienda una base nueva para repetir la sustentación desde cero.
+
+### Demostración alineada con la rúbrica
+
+1. **Hardware nativo (25%):** Ana inicia sesión en Expo Go, publica un nuevo
+   libro y toma una fotografía con la cámara real del Android. Las imágenes
+   del seed son ilustrativas y por sí solas NO evidencian integración de cámara.
+2. **Permisos (15%):** verificar aceptación, rechazo y acceso a Ajustes
+   tras bloquear el permiso de cámara. Capturar la evidencia en Android.
+3. **Notificaciones (15%):** con dos dispositivos conectados, Luis solicita
+   el libro disponible de Ana ofreciendo su mochila. Ana recibe el aviso y
+   acepta; Luis recibe el aviso de respuesta. Entrar al intercambio ya
+   preparado y enviar mensajes reales entre los dos clientes conectados.
+   El seed no genera mensajes ni emite notificaciones artificiales.
+4. **Errores y logging (20%):** cancelar cámara, rechazar permiso, intentar
+   publicar Electrónica con menos de tres fotos y desconectar la API; revisar
+   mensajes, solicitudes HTTP y logs del backend.
+5. **Integración/UX/documentación (25%):** grabar el flujo cámara -> publicación
+   -> solicitud -> aceptación -> chat y capturar evidencias de permisos y errores.
+
+Las notificaciones actuales requieren que el receptor esté conectado; no son
+push remotas cuando la aplicación está terminada. Para un aviso dirigido a
+otro usuario hacen falta **dos sesiones simultáneas**.
+
+### Fuente de fotografías iniciales
+
+Las cuatro fotografías proceden de [Pexels](https://www.pexels.com/license/).
+Su licencia permite utilizarlas gratuitamente en sitios web y aplicaciones;
+se almacenan solo las URL, no los archivos en el backend. Fuentes:
+
+- [Libro abierto — Diego Bispo](https://www.pexels.com/photo/open-book-on-table-17135528/)
+- [Mochila azul — Matheus Bertelli](https://www.pexels.com/photo/blue-and-brown-backpack-on-the-ground-2905238/)
+- [Libro de estudio — Polina Zimmerman](https://www.pexels.com/photo/books-on-the-table-3747281/)
+- [Cuaderno — MART PRODUCTION](https://www.pexels.com/photo/a-close-up-shot-of-a-notebook-and-a-pencil-7718850/)
+
+Las fotografías externas dependen de la disponibilidad de Pexels y deben
+comprobarse visualmente desde Expo Go antes de la evaluación.
+
 ## Preparación móvil (necesaria antes de evaluar)
 
 1. `git switch deploy/mobile`
