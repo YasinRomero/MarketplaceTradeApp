@@ -19,7 +19,7 @@ Este avance complementa el despliegue web existente sin modificar `deploy/docker
 3. Configurar `frontend/.env`: `EXPO_PUBLIC_API_URL=http://IP_LAN_DEL_BACKEND:3001`. En Android físico **NO usar localhost** (sería el teléfono). Ajustar CORS en backend al origen web si corresponde.
 4. Encender backend/PostgreSQL según `backend/README.md`. Comprobar desde el móvil `http://IP_LAN_DEL_BACKEND:3001/api/health`.
 5. `npx expo start --clear` y abrir con Expo Go en Android para probar cámara y **notificaciones locales**. Para un binario propio generar development build con Expo/EAS. El despliegue Docker/Nginx solo sirve web, NO instala una app nativa.
-6. Consultar el workflow `.github/workflows/mobile-apf3.yml` para ver las comprobaciones de TypeScript, ESLint y sintaxis; este workflow no sustituye las pruebas físicas.
+6. Ejecutar localmente `npx tsc --noEmit` y `npm run lint`; estas comprobaciones no sustituyen las pruebas físicas.
 7. Usar dos usuarios válidos de prueba. El receptor debe estar autenticado con la app abierta y tener permisos de notificaciones concedidos.
 
 ## Límites importantes de la entrega
