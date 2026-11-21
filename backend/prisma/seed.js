@@ -1,6 +1,6 @@
-/**
- * INTIDO - seed mínimo de la rúbrica APF3 (Android / Expo Go).
- * - Cámara y permisos se prueban en el dispositivo, no en el seed.
+﻿/**
+ * INTIDO - seed mÃ­nimo de la rÃºbrica APF3 (Android / Expo Go).
+ * - CÃ¡mara y permisos se prueban en el dispositivo, no en el seed.
  * - Notificaciones se prueban creando una solicitud/mandando un mensaje real.
  * - Errores, logging y UX se evidencian con pruebas manuales.
  *
@@ -14,11 +14,11 @@ import { PrismaClient } from "@prisma/client";
 const db = new PrismaClient();
 const PREFIX = "[APF3]";
 const USERS = [
-  { key: "ana", correo: "ana.demo@utp.edu.pe", nombres: "Ana", apellidos: "Demo", sede: "Lima Centro" },
-  { key: "luis", correo: "luis.demo@utp.edu.pe", nombres: "Luis", apellidos: "Demo", sede: "Lima Norte" }
+  { key: "ana", correo: "ana@utp.edu.pe", nombres: "Ana", apellidos: "Demo", sede: "Lima Centro" },
+  { key: "luis", correo: "luis@utp.edu.pe", nombres: "Luis", apellidos: "Demo", sede: "Lima Norte" }
 ];
 
-// Pexels: URL directas de fotografías gratuitas, sin dependencia de /app/bucket.
+// Pexels: URL directas de fotografÃ­as gratuitas, sin dependencia de /app/bucket.
 // Fuentes y licencia: docs/APF3_MOBILE.md
 const PHOTOS = Object.freeze({
   book: "https://images.pexels.com/photos/17135528/pexels-photo-17135528/free-photo-of-open-book-on-table.jpeg?auto=compress&w=800",
@@ -40,7 +40,7 @@ function getPassword() {
   }
   const password = process.env.INTIDO_DEMO_PASSWORD;
   if (!password || password.length < 8) {
-    throw new Error("Establece INTIDO_DEMO_PASSWORD con 8 caracteres o más.");
+    throw new Error("Establece INTIDO_DEMO_PASSWORD con 8 caracteres o mÃ¡s.");
   }
   return password;
 }
@@ -81,12 +81,12 @@ async function ensureProduct(item, users, categories) {
       sedeId: owner.sedeId,
       categoriaId: categories[item.category].id,
       titulo: title,
-      descripcion: "Artículo ficticio para demostración académica APF3. " + item.title + ". Fotografía ilustrativa.",
+      descripcion: "ArtÃ­culo ficticio para demostraciÃ³n acadÃ©mica APF3. " + item.title + ". FotografÃ­a ilustrativa.",
       estado: item.state,
       estaVisible: true,
       soloMismaCategoria: false,
       imagenes: { create: [{ url: item.photo, orden: 1 }] },
-      atributos: { create: [{ nombre: "Uso", valor: "Demostración APF3" }] }
+      atributos: { create: [{ nombre: "Uso", valor: "DemostraciÃ³n APF3" }] }
     }
   });
 }
@@ -143,14 +143,14 @@ async function main() {
     campuses[name] = await db.sede.upsert({
       where: { nombre: name },
       update: {},
-      create: { nombre: name, direccion: "Lima, Perú", estaActivo: true }
+      create: { nombre: name, direccion: "Lima, PerÃº", estaActivo: true }
     });
   }
   const categories = {};
   for (const [name, description] of [
-    ["Libros", "Libros y material académico"],
-    ["Accesorios", "Mochilas y útiles personales"],
-    ["Electrónica", "Electrónica: tres fotografías requeridas"]
+    ["Libros", "Libros y material acadÃ©mico"],
+    ["Accesorios", "Mochilas y Ãºtiles personales"],
+    ["ElectrÃ³nica", "ElectrÃ³nica: tres fotografÃ­as requeridas"]
   ]) {
     categories[name] = await db.categoria.upsert({
       where: { nombre: name },
@@ -168,7 +168,7 @@ async function main() {
     products[item.key] = await ensureProduct(item, users, categories);
   }
   const chat = await ensureChat(users, products);
-  // Sin contraseñas en logs; seed no simula mensajes ni notificaciones.
+  // Sin contraseÃ±as en logs; seed no simula mensajes ni notificaciones.
   console.log(JSON.stringify({
     ok: true,
     tipo: "APF3",
@@ -179,7 +179,7 @@ async function main() {
       intercambioId: chat.exchange.id,
       conversacionId: chat.conversation.id
     },
-    instrucciones: "Probar cámara en Expo Go, solicitud nueva Luis -> Ana, aceptación Ana -> Luis y mensajes reales en el chat."
+    instrucciones: "Probar cÃ¡mara en Expo Go, solicitud nueva Luis -> Ana, aceptaciÃ³n Ana -> Luis y mensajes reales en el chat."
   }, null, 2));
 }
 
@@ -189,3 +189,4 @@ main()
     process.exitCode = 1;
   })
   .finally(async () => { await db.$disconnect(); });
+
