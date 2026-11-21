@@ -33,14 +33,27 @@ versionadas en la rama. Recomendado solo para una BD nueva de demo;
 nunca ejecutar sobre una base de datos de producción con información real
 sin copia de seguridad y migraciones revisadas.
 
-## Datos de demostración (opcional)
+## Datos académicos APF3 (solo deploy/mobile)
+
+El seed `prisma/seed.js` crea dos cuentas, cuatro productos, una solicitud
+aceptada, un intercambio activo y un chat vacío. No borra ni sobrescribe
+registros existentes y se puede ejecutar dos veces sin duplicar los suyos.
+Solo debe usarse en una base desechable distinta de la base de Azure.
+
+Después de `npx prisma db push`, ejecutar:
 
 ```bash
-docker compose run --rm -e INTIDO_DEMO_SEED=YES backend node prisma/seed.js
+INTIDO_DEMO_SEED=YES INTIDO_DEMO_PASSWORD='ClaveDemoTemporal123!' node prisma/seed.js
 ```
 
-El seed prepara cuentas `nombre@utp.edu.pe` con contraseña `Demo1234` y casos para activar RN-01 a RN-05 durante la demostración. Reinicia la base de ensayo; no lo ejecutes después de preparar los estados finales. No usar
-en producción. El seed **no se ejecuta automáticamente**.
+Cuentas de demostración: `ana.demo@utp.edu.pe` y `luis.demo@utp.edu.pe`.
+Ambas usan la clave indicada en `INTIDO_DEMO_PASSWORD`. Debe guardarse
+fuera de Git y cambiarse para cada demostración. Si se cambian o eliminan
+los escenarios desde la app, volver a ejecutar el seed NO los restaura.
+
+Las imágenes iniciales son URLs de Pexels, no archivos en `/app/bucket`.
+Para evidenciar cámara, permisos y notificaciones hace falta operar Expo Go
+en Android. Instrucciones y fuentes en `docs/APF3_MOBILE.md`.
 
 ## Comprobación de la rúbrica
 
