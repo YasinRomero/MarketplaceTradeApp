@@ -141,12 +141,13 @@ const styles = StyleSheet.create({
 	mobileSearchInput: {
 		width: "100%",
 		flex: 0,
-		height: 44,
+		minHeight: 48,
+		height: 48,
 	},
 	searchText: {
 		fontFamily: typography.family,
 		fontSize: typography.size.sm,
-		lineHeight: typography.lineHeight.md,
+		lineHeight: typography.lineHeight.lg,
 		fontWeight: typography.weight.regular,
 	},
 	divider: {
@@ -169,6 +170,7 @@ const styles = StyleSheet.create({
 		width: "100%",
 		maxWidth: "100%",
 		minWidth: 0,
+		minHeight: 48,
 	},
 	mobileSearchButton: {
 		width: "100%",
@@ -177,8 +179,8 @@ const styles = StyleSheet.create({
 	},
 	selectText: {
 		fontFamily: typography.family,
-		fontSize: typography.size.xs,
-		lineHeight: typography.lineHeight.sm,
+		fontSize: typography.size.sm,
+		lineHeight: typography.lineHeight.lg,
 		fontWeight: typography.weight.regular,
 	},
 });

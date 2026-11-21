@@ -114,8 +114,8 @@ const styles = StyleSheet.create({
 	},
 	selectText: {
 		fontFamily: typography.family,
-		fontSize: typography.size.xs,
-		lineHeight: typography.lineHeight.sm,
+		fontSize: typography.size.sm,
+		lineHeight: typography.lineHeight.lg,
 		fontWeight: typography.weight.regular,
 	},
 	input: {
@@ -128,7 +128,7 @@ const styles = StyleSheet.create({
 	inputText: {
 		fontFamily: typography.family,
 		fontSize: typography.size.sm,
-		lineHeight: typography.lineHeight.md,
+		lineHeight: typography.lineHeight.lg,
 		fontWeight: typography.weight.regular,
 	},
 	mobileContainer: {
@@ -140,7 +140,7 @@ const styles = StyleSheet.create({
 	},
 	mobileControl: {
 		width: "100%",
-		minHeight: 44,
+		minHeight: 48,
 		flexGrow: 0,
 		flexShrink: 1,
 	},
