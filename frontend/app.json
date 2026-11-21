@@ -24,7 +24,8 @@
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.POST_NOTIFICATIONS"
-      ]
+      ],
+      "package": "com.yasinromero.intido"
     },
     "web": {
       "output": "single",
