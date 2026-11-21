@@ -18,8 +18,8 @@ El seed fue reducido específicamente para la rúbrica APF3:
 
 | Elemento | Estado inicial | Para qué sirve |
 |---|---|---|
-| Ana (`ana.demo@utp.edu.pe`) | Usuaria de Lima Centro | Recibe solicitudes, acepta propuestas y prueba cámara |
-| Luis (`luis.demo@utp.edu.pe`) | Usuario de Lima Norte | Envía solicitudes y mensajes |
+| Ana (`ana@utp.edu.pe`) | Usuaria de Lima Centro | Recibe solicitudes, acepta propuestas y prueba cámara |
+| Luis (`luis@utp.edu.pe`) | Usuario de Lima Norte | Envía solicitudes y mensajes |
 | Libro universitario de Ana | Disponible | Luis puede solicitarlo y emitir la primera notificación |
 | Mochila universitaria de Luis | Disponible | Producto ofrecido por Luis |
 | Libro de chat de Ana | Reservado | Producto de un intercambio ya aceptado |
@@ -39,14 +39,16 @@ cd backend
 npm install
 npx prisma generate
 npx prisma db push
-INTIDO_DEMO_SEED=YES INTIDO_DEMO_PASSWORD='ClaveDemoTemporal123!' node prisma/seed.js
+INTIDO_DEMO_SEED=YES INTIDO_DEMO_PASSWORD='Demo1234' node prisma/seed.js
 ```
 
 La variable de contraseña es **una clave temporal de ejemplo**. Usa una clave
 propia para la demostración; no la guardes en Git ni reutilices contraseñas.
-El seed es idempotente y no borra ni reescribe cuentas/productos existentes.
-Si ya usaste o alteraste un escenario, el seed no lo reinicializa.
-Se recomienda una base nueva para repetir la sustentación desde cero.
+El seed es idempotente: no borra registros ni restablece contraseñas, fotografías,
+solicitudes o mensajes. Al volver a ejecutarlo, únicamente corrige textos de
+las fichas APF3 y catálogos que quedaron mal codificados por una versión antigua
+del archivo. Si quieres reiniciar las solicitudes y conversaciones para otra
+sustentación, usa una base de demostración aislada; no ejecutes reset sobre datos reales.
 
 ### Demostración alineada con la rúbrica
 
@@ -88,8 +90,8 @@ comprobarse visualmente desde Expo Go antes de la evaluación.
 
 1. `git switch deploy/mobile`
 2. En `frontend/`: `npm install`. **Regenerar y confirmar `package-lock.json` tras instalar** los módulos Expo. Si Expo indica incompatibilidades, ejecutar `npx expo install --fix`; `npx expo install expo-image-picker expo-notifications` selecciona las versiones para el SDK instalado.
-3. Configurar `frontend/.env`: `EXPO_PUBLIC_API_URL=http://IP_LAN_DEL_BACKEND:3001`. En Android físico **NO usar localhost** (sería el teléfono). Ajustar CORS en backend al origen web si corresponde.
-4. Encender backend/PostgreSQL según `backend/README.md`. Comprobar desde el móvil `http://IP_LAN_DEL_BACKEND:3001/api/health`.
+3. Configurar `frontend/.env`: `EXPO_PUBLIC_API_URL=https://intido-mobile-api.onrender.com` para el backend Render de APF3. En Android físico **NO usar localhost** (sería el teléfono).
+4. Encender backend/PostgreSQL según `backend/README.md`. Comprobar desde el móvil `https://intido-mobile-api.onrender.com/api/health`.
 5. `npx expo start --clear` y abrir con Expo Go en Android para probar cámara y **notificaciones locales**. Para un binario propio generar development build con Expo/EAS. El despliegue Docker/Nginx solo sirve web, NO instala una app nativa.
 6. Ejecutar localmente `npx tsc --noEmit` y `npm run lint`; estas comprobaciones no sustituyen las pruebas físicas.
 7. Usar dos usuarios válidos de prueba. El receptor debe estar autenticado con la app abierta y tener permisos de notificaciones concedidos.
@@ -123,3 +125,16 @@ comprobarse visualmente desde Expo Go antes de la evaluación.
 ### Evidencias de la sustentación
 
 Adjuntar capturas o vídeo **reales** de los casos anteriores, versión de Android, permisos del sistema, estado de la app, logs cliente/servidor, y resultado de `npx tsc --noEmit` y `npm run lint`. Conservar las incidencias detectadas, no reemplazarlas por resultados inventados.
+
+### Presentación de imágenes en Android
+
+- **Marketplace y tarjetas de inicio:** `CardProduct` usa `contentFit="cover"`, llena el área de imagen y recorta únicamente el excedente.
+- **Detalle y visor:** `MediaViewerCard` mantiene `contentFit="contain"` para mostrar la fotografía completa.
+- **Vista previa de publicación:** `ProductPreviewCard` solicita explícitamente `imageFit="contain"`.
+
+Si ya habías ejecutado el seed antiguo con textos como `DemostraciÃ³n`,
+**no reinicies la base** para arreglar esos textos: actualiza `deploy/mobile` y
+vuelve a ejecutar `node prisma/seed.js` con las variables
+`INTIDO_DEMO_SEED=YES` e `INTIDO_DEMO_PASSWORD` establecidas. El seed
+conserva las contraseñas existentes y solo corrige las cadenas corruptas
+en las fichas de demostración que todavía existan.

@@ -6,6 +6,7 @@ import { ImageSourcePropType, StyleProp, StyleSheet, Text, View, ViewStyle } fro
 
 export interface CardProductProps {
 	image?: ImageSourcePropType;
+	imageFit?: "cover" | "contain";
 	badge?: string;
 	primaryBadge?: string;
 	span: string;
@@ -20,6 +21,7 @@ export interface CardProductProps {
 
 export function CardProduct({
 	image,
+	imageFit = "cover",
 	badge,
 	primaryBadge,
 	span,
@@ -34,7 +36,7 @@ export function CardProduct({
 	return (
 		<View style={[styles.card, style]}>
 			<View style={styles.media}>
-				{image && <Image contentFit="contain" source={image} style={styles.image} />}
+				{image && <Image contentFit={imageFit} source={image} style={styles.image} />}
 				{badges.length > 0 && (
 					<View style={styles.badges}>
 						{badges.map((badgeValue, badgeIndex) => (

@@ -48,6 +48,7 @@ export function ProductPreviewCard({
 
 			<CardProduct
 				image={image}
+				imageFit="contain"
 				primaryBadge={primaryBadge}
 				secondaryBadge={secondaryBadge}
 				span={category}

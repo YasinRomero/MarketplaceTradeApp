@@ -1,6 +1,6 @@
-﻿/**
- * INTIDO - seed mÃ­nimo de la rÃºbrica APF3 (Android / Expo Go).
- * - CÃ¡mara y permisos se prueban en el dispositivo, no en el seed.
+/**
+ * INTIDO - seed mínimo de la rúbrica APF3 (Android / Expo Go).
+ * - Cámara y permisos se prueban en el dispositivo, no en el seed.
  * - Notificaciones se prueban creando una solicitud/mandando un mensaje real.
  * - Errores, logging y UX se evidencian con pruebas manuales.
  *
@@ -18,7 +18,7 @@ const USERS = [
   { key: "luis", correo: "luis@utp.edu.pe", nombres: "Luis", apellidos: "Demo", sede: "Lima Norte" }
 ];
 
-// Pexels: URL directas de fotografÃ­as gratuitas, sin dependencia de /app/bucket.
+// Pexels: URL directas de fotografías gratuitas, sin dependencia de /app/bucket.
 // Fuentes y licencia: docs/APF3_MOBILE.md
 const PHOTOS = Object.freeze({
   book: "https://images.pexels.com/photos/17135528/pexels-photo-17135528/free-photo-of-open-book-on-table.jpeg?auto=compress&w=800",
@@ -34,13 +34,29 @@ const PRODUCTS = [
   { key: "chatNotebook", owner: "luis", category: "Accesorios", state: "RESERVADO", title: "Cuaderno para chat de prueba", photo: PHOTOS.notebook }
 ];
 
+// Repara únicamente los textos APF3 creados con la antigua codificación
+// incorrecta. No modifica contraseñas, imágenes, solicitudes ni mensajes.
+const LEGACY_ENCODING = [
+  ["\u00c3\u00a1", "á"],
+  ["\u00c3\u00a9", "é"],
+  ["\u00c3\u00ad", "í"],
+  ["\u00c3\u00b3", "ó"],
+  ["\u00c3\u00ba", "ú"],
+  ["\u00c3\u00b1", "ñ"]
+];
+function repairLegacyText(value) {
+  if (typeof value !== "string") return value;
+  return LEGACY_ENCODING.reduce((text, [incorrect, correct]) => text.split(incorrect).join(correct), value);
+}
+
+
 function getPassword() {
   if (process.env.INTIDO_DEMO_SEED !== "YES") {
     throw new Error("Seed no autorizado: establece INTIDO_DEMO_SEED=YES.");
   }
   const password = process.env.INTIDO_DEMO_PASSWORD;
   if (!password || password.length < 8) {
-    throw new Error("Establece INTIDO_DEMO_PASSWORD con 8 caracteres o mÃ¡s.");
+    throw new Error("Establece INTIDO_DEMO_PASSWORD con 8 caracteres o más.");
   }
   return password;
 }
@@ -72,6 +88,17 @@ async function ensureProduct(item, users, categories) {
     orderBy: { id: "asc" }
   });
   if (existing) {
+    const repairedDescription = repairLegacyText(existing.descripcion);
+    if (repairedDescription !== existing.descripcion) {
+      await db.producto.update({
+        where: { id: existing.id },
+        data: { descripcion: repairedDescription }
+      });
+    }
+    await db.productoAtributo.updateMany({
+      where: { productoId: existing.id, nombre: "Uso", valor: "Demostraci\u00c3\u00b3n APF3" },
+      data: { valor: "Demostración APF3" }
+    });
     console.info("[APF3] Producto existente, conservado: " + existing.id);
     return existing;
   }
@@ -81,12 +108,12 @@ async function ensureProduct(item, users, categories) {
       sedeId: owner.sedeId,
       categoriaId: categories[item.category].id,
       titulo: title,
-      descripcion: "ArtÃ­culo ficticio para demostraciÃ³n acadÃ©mica APF3. " + item.title + ". FotografÃ­a ilustrativa.",
+      descripcion: "Artículo ficticio para demostración académica APF3. " + item.title + ". Fotografía ilustrativa.",
       estado: item.state,
       estaVisible: true,
       soloMismaCategoria: false,
       imagenes: { create: [{ url: item.photo, orden: 1 }] },
-      atributos: { create: [{ nombre: "Uso", valor: "DemostraciÃ³n APF3" }] }
+      atributos: { create: [{ nombre: "Uso", valor: "Demostración APF3" }] }
     }
   });
 }
@@ -140,23 +167,39 @@ async function main() {
   const password = getPassword();
   const campuses = {};
   for (const name of ["Lima Centro", "Lima Norte"]) {
-    campuses[name] = await db.sede.upsert({
+    const campus = await db.sede.upsert({
       where: { nombre: name },
       update: {},
-      create: { nombre: name, direccion: "Lima, PerÃº", estaActivo: true }
+      create: { nombre: name, direccion: "Lima, Perú", estaActivo: true }
     });
+    const repairedAddress = repairLegacyText(campus.direccion);
+    campuses[name] = repairedAddress !== campus.direccion
+      ? await db.sede.update({ where: { id: campus.id }, data: { direccion: repairedAddress } })
+      : campus;
   }
   const categories = {};
   for (const [name, description] of [
-    ["Libros", "Libros y material acadÃ©mico"],
-    ["Accesorios", "Mochilas y Ãºtiles personales"],
-    ["ElectrÃ³nica", "ElectrÃ³nica: tres fotografÃ­as requeridas"]
+    ["Libros", "Libros y material académico"],
+    ["Accesorios", "Mochilas y útiles personales"],
+    ["Electrónica", "Electrónica: tres fotografías requeridas"]
   ]) {
-    categories[name] = await db.categoria.upsert({
+    // Reutilizar la categoría ya creada con nombre corrupto, sin duplicarla.
+    if (name === "Electrónica") {
+      const oldCategory = await db.categoria.findUnique({ where: { nombre: "Electr\u00c3\u00b3nica" } });
+      const correctCategory = await db.categoria.findUnique({ where: { nombre: name } });
+      if (oldCategory && !correctCategory) {
+        await db.categoria.update({ where: { id: oldCategory.id }, data: { nombre: name } });
+      }
+    }
+    const category = await db.categoria.upsert({
       where: { nombre: name },
       update: {},
       create: { nombre: name, descripcion: description, estaActivo: true }
     });
+    const repairedDescription = repairLegacyText(category.descripcion);
+    categories[name] = repairedDescription !== category.descripcion
+      ? await db.categoria.update({ where: { id: category.id }, data: { descripcion: repairedDescription } })
+      : category;
   }
   const hash = await bcrypt.hash(password, 12);
   const users = {};
@@ -168,7 +211,7 @@ async function main() {
     products[item.key] = await ensureProduct(item, users, categories);
   }
   const chat = await ensureChat(users, products);
-  // Sin contraseÃ±as en logs; seed no simula mensajes ni notificaciones.
+  // Sin contraseñas en logs; seed no simula mensajes ni notificaciones.
   console.log(JSON.stringify({
     ok: true,
     tipo: "APF3",
@@ -179,7 +222,7 @@ async function main() {
       intercambioId: chat.exchange.id,
       conversacionId: chat.conversation.id
     },
-    instrucciones: "Probar cÃ¡mara en Expo Go, solicitud nueva Luis -> Ana, aceptaciÃ³n Ana -> Luis y mensajes reales en el chat."
+    instrucciones: "Probar cámara en Expo Go, solicitud nueva Luis -> Ana, aceptación Ana -> Luis y mensajes reales en el chat."
   }, null, 2));
 }
 
