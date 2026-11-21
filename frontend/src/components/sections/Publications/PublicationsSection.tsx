@@ -101,7 +101,7 @@ export function PublicationsSection({ style }: PublicationsSectionProps) {
 							const image = [...(product.imagenes ?? [])].sort((first, second) => (first.orden ?? 0) - (second.orden ?? 0))[0];
 							return (
 								<View key={String(product.id)} style={styles.card}>
-									{image ? <Image source={{ uri: image.url }} contentFit="cover" style={styles.image} /> : <View style={styles.imagePlaceholder}><Text style={styles.description}>Sin imagen</Text></View>}
+									{image ? <Image source={{ uri: image.url }} contentFit="contain" style={styles.image} /> : <View style={styles.imagePlaceholder}><Text style={styles.description}>Sin imagen</Text></View>}
 									<View style={styles.badges}>
 										<BadgeBlack>{product.estado}</BadgeBlack>
 										<BadgeWhite>{product.estaVisible ? "Visible" : "Oculto"}</BadgeWhite>
