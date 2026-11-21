@@ -1,6 +1,6 @@
 # INTIDO — Frontend (VM B)
 
-Esta carpeta es autónoma y **solo contiene el frontend Expo Web**.
+Esta carpeta contiene el frontend **Expo Web y Expo móvil (Android/iOS)**. La imagen Docker publica solamente la versión web; para las funciones nativas APF3 se requiere ejecutar la aplicación en Android/iOS.
 No requiere iniciar backend ni PostgreSQL localmente.
 
 ## Ejecutar en VM B
@@ -39,3 +39,14 @@ Para acceder con HTTPS, sirve también la API por HTTPS/WSS.
 
 Para desarrollo sin Docker: `npm install && npm run web`.
 El script frontend no invoca ni depende de `../backend`.
+
+## Versión móvil — APF3 (`deploy/mobile`)
+
+Desde la raíz de `frontend/`, ejecutar `npm install` y `npx expo start --clear`. Configurar `EXPO_PUBLIC_API_URL` con la IP LAN alcanzable desde el teléfono o emulador. En Android físico `localhost` **no** apunta al servidor de desarrollo.
+
+- Cámara: en **Publicar producto**, usar `Tomar fotografía` para solicitar permiso y capturar; la imagen se envía a `POST /api/imagenes`.
+- Notificaciones: aceptar el permiso tras iniciar sesión. Desde **Mi perfil → Configurar notificaciones** se puede reintentar o acceder a los ajustes si se bloqueó.
+- Demostración: con dos cuentas en dos dispositivos o emuladores, mantener la app receptora abierta y crear una solicitud o mensaje desde la otra cuenta.
+- Estas son **notificaciones locales activadas por Socket.IO**, no push remoto con la app terminada.
+
+**Guía APF3, pruebas y límites:** [docs/APF3_MOBILE.md](../docs/APF3_MOBILE.md). Hay que regenerar `package-lock.json` mediante `npm install` antes de usar `npm ci`; el lockfile original de la rama base ya estaba desincronizado. El workflow `mobile-apf3.yml` ejecuta comprobaciones de tipos y lint cuando GitHub Actions está habilitado.
