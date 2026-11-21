@@ -8,13 +8,15 @@ import { BadgeBlack } from "@/components/ui/Badge/BadgeBlack";
 import { ButtonOutline, ButtonRounded } from "@/components/ui/Button";
 import { Api } from "@/lib/api";
 import { logger } from "@/lib/logger";
+import { requestMarketplaceNotificationPermission } from "@/lib/marketplace-notifications";
+import * as Notifications from "expo-notifications";
 import { UserSessionType } from "@/schemas/auth.schema";
 import { useAuthStore } from "@/stores/auth.store";
 import { useCatalogStore } from "@/stores/catalog.store";
 import { colors, radius, responsive, spacing, typography } from "@/theme";
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 
 export default function ProfileScreen() {
 	const router = useRouter();
@@ -37,6 +39,7 @@ export default function ProfileScreen() {
 	const [isSaving, setIsSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [success, setSuccess] = useState<string | null>(null);
+	const [notificationStatus, setNotificationStatus] = useState<string | null>(null);
 
 	useEffect(() => {
 		if (isHydrated && !isAuthenticated) {
@@ -129,6 +132,27 @@ export default function ProfileScreen() {
 			logger.error("No se pudo actualizar el perfil de usuario", saveError);
 		} finally {
 			setIsSaving(false);
+		}
+	};
+
+	const configureNotifications = async () => {
+		try {
+			const enabled = await requestMarketplaceNotificationPermission();
+			if (enabled) {
+				setNotificationStatus("Las notificaciones locales están habilitadas mientras INTIDO esté en ejecución.");
+				return;
+			}
+			const status = await Notifications.getPermissionsAsync();
+			setNotificationStatus("El permiso de notificaciones está denegado. Puedes continuar usando la aplicación.");
+			if (!status.canAskAgain) {
+				Alert.alert("Notificaciones bloqueadas",
+					"Puedes habilitarlas desde la configuración de tu dispositivo.",
+					[{ text: "Cancelar", style: "cancel" },
+					 { text: "Abrir ajustes", onPress: () => void Linking.openSettings() }]);
+			}
+		} catch (error) {
+			logger.error("Error al configurar notificaciones", error);
+			setNotificationStatus("No se pudo verificar el permiso de notificaciones.");
 		}
 	};
 
@@ -255,6 +279,14 @@ export default function ProfileScreen() {
 							<ButtonOutline disabled={isSaving} onPress={() => router.push("/requests")}>
 								Mis solicitudes
 							</ButtonOutline>
+							{Platform.OS !== "web" && (
+								<>
+									<ButtonOutline disabled={isSaving} onPress={() => void configureNotifications()}>
+										Configurar notificaciones
+									</ButtonOutline>
+									{notificationStatus && <Message title="Permiso de notificaciones" message={notificationStatus} />}
+								</>
+							)}
 							<Pressable
 								accessibilityRole="button"
 								disabled={isSaving}

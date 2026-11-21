@@ -58,7 +58,6 @@ export async function showMarketplaceNotification(event: MarketplaceNotification
 				data: event.url ? { url: event.url } : {},
 			},
 			trigger: null,
-			...(Platform.OS === "android" ? { identifier: undefined } : {}),
 		});
 		logger.info("Notificación local del marketplace presentada");
 	} catch (error) {
