@@ -49,4 +49,4 @@ Desde la raíz de `frontend/`, ejecutar `npm install` y `npx expo start --clear`
 - Demostración: con dos cuentas en dos dispositivos o emuladores, mantener la app receptora abierta y crear una solicitud o mensaje desde la otra cuenta.
 - Estas son **notificaciones locales activadas por Socket.IO**, no push remoto con la app terminada.
 
-**Guía APF3, pruebas y límites:** [docs/APF3_MOBILE.md](../docs/APF3_MOBILE.md). Hay que regenerar `package-lock.json` mediante `npm install` antes de usar `npm ci`; el lockfile original de la rama base ya estaba desincronizado. El workflow `mobile-apf3.yml` ejecuta comprobaciones de tipos y lint cuando GitHub Actions está habilitado.
+**Guía APF3, pruebas y límites:** [docs/APF3_MOBILE.md](../docs/APF3_MOBILE.md). Hay que regenerar `package-lock.json` mediante `npm install` antes de usar `npm ci`; el lockfile original de la rama base ya estaba desincronizado. Las comprobaciones `npx tsc --noEmit` y `npm run lint` se ejecutan localmente antes de la presentación.
