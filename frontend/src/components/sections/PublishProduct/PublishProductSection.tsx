@@ -181,7 +181,7 @@ export function PublishProductSection({ productId, style }: PublishProductSectio
 	return (
 		<View style={[styles.section, isTabletDown && styles.mobileSection, style]}>
 			<View style={[styles.layout, isTabletDown && styles.mobileLayout]}>
-				<View style={styles.leftColumn}>
+				<View style={[styles.leftColumn, isTabletDown && styles.mobileLeftColumn]}>
 					<ProductInformationCard
 						value={form}
 						categories={categories}
@@ -220,6 +220,7 @@ const styles = StyleSheet.create({
 	leftColumn: { flex: 1, minWidth: 0, gap: spacing["2xl"] },
 	previewColumn: { width: 389, maxWidth: "100%" },
 	mobileSection: { padding: spacing.lg },
-	mobileLayout: { flexDirection: "column" },
-	mobilePreviewColumn: { width: "100%" },
+	mobileLayout: { flexDirection: "column", alignItems: "stretch", gap: spacing.lg },
+	mobileLeftColumn: { width: "100%", flex: 0, minWidth: 0 },
+	mobilePreviewColumn: { width: "100%", minWidth: 0 },
 });

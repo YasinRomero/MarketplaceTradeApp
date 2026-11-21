@@ -211,7 +211,7 @@ export function ProductInformationCard({
 							onChangeText={(name) => updateAttribute(index, "nombre", name)}
 							placeholder="Ej. Marca"
 							editable={!disabled}
-							containerStyle={styles.flexField}
+							containerStyle={[styles.flexField, isTabletDown && styles.mobileFlexField]}
 						/>
 						<InputWithLabel
 							label="Valor"
@@ -219,7 +219,7 @@ export function ProductInformationCard({
 							onChangeText={(attributeValue) => updateAttribute(index, "valor", attributeValue)}
 							placeholder="Ej. Casio"
 							editable={!disabled}
-							containerStyle={styles.flexField}
+							containerStyle={[styles.flexField, isTabletDown && styles.mobileFlexField]}
 						/>
 						<ButtonOutline
 							disabled={disabled}
@@ -255,19 +255,21 @@ export function ProductInformationCard({
 								autoCapitalize="none"
 								keyboardType="url"
 								editable={!disabled && uploadingIndex === null}
-								containerStyle={styles.flexField}
+								containerStyle={[styles.flexField, isTabletDown && styles.mobileFlexField]}
 							/>
-							<ButtonRounded disabled={disabled || uploadingIndex !== null} onPress={() => Platform.OS === "web" ? openFilePicker(index) : void takeNativePhoto(index)}>
+							<ButtonRounded style={isTabletDown && styles.mobileButton} disabled={disabled || uploadingIndex !== null} onPress={() => Platform.OS === "web" ? openFilePicker(index) : void takeNativePhoto(index)}>
 								{uploadingIndex === index ? "Subiendo..." : Platform.OS === "web" ? "Subir desde dispositivo" : "Tomar fotografía"}
 							</ButtonRounded>
-							<ButtonOutline disabled={disabled || uploadingIndex !== null} onPress={() =>
-								onChange({ ...value, imagenes: value.imagenes.filter((_, itemIndex) => itemIndex !== index) })
-							}>
-								Quitar
-							</ButtonOutline>
-							<ButtonOutline disabled={disabled || !image.trim()} onPress={() => showImage(index)}>
-								Ver imagen
-							</ButtonOutline>
+							<View style={[styles.imageActions, isTabletDown && styles.mobileImageActions]}>
+								<ButtonOutline style={isTabletDown && styles.mobileInlineButton} disabled={disabled || uploadingIndex !== null} onPress={() =>
+									onChange({ ...value, imagenes: value.imagenes.filter((_, itemIndex) => itemIndex !== index) })
+								}>
+									Quitar
+								</ButtonOutline>
+								<ButtonOutline style={isTabletDown && styles.mobileInlineButton} disabled={disabled || !image.trim()} onPress={() => showImage(index)}>
+									Ver imagen
+								</ButtonOutline>
+							</View>
 						</View>
 						{visibleImages[index] && Boolean(image.trim()) && (
 							<Image source={{ uri: image.trim() }} resizeMode="contain" style={styles.imagePreview} />
@@ -292,6 +294,7 @@ export function ProductInformationCard({
 const styles = StyleSheet.create({
 	card: {
 		width: "100%",
+		minWidth: 0,
 		padding: spacing.xl,
 		gap: spacing.xl,
 		backgroundColor: colors.background.surface,
@@ -308,6 +311,34 @@ const styles = StyleSheet.create({
 	},
 
 	flexField: {
+		flex: 1,
+		minWidth: 0,
+	},
+
+	mobileFlexField: {
+		flex: 0,
+		width: "100%",
+		minWidth: 0,
+		alignSelf: "stretch",
+	},
+
+	mobileButton: {
+		width: "100%",
+		alignSelf: "stretch",
+	},
+
+	imageActions: {
+		flexDirection: "row",
+		alignItems: "center",
+		gap: spacing.md,
+	},
+
+	mobileImageActions: {
+		width: "100%",
+		alignSelf: "stretch",
+	},
+
+	mobileInlineButton: {
 		flex: 1,
 		minWidth: 0,
 	},
@@ -333,6 +364,7 @@ const styles = StyleSheet.create({
 	mobileRow: {
 		flexDirection: "column",
 		alignItems: "stretch",
+		maxWidth: "100%",
 	},
 
 	imagePreview: {
