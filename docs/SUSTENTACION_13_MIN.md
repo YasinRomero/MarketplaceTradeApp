@@ -37,7 +37,7 @@ Editar `backend/.env` con `POSTGRES_PASSWORD` y `JWT_SECRET` únicos de la demo 
 cd backend
 docker compose up --build -d
 docker compose ps
-curl http://localhost:3001/api/health
+curl http://localhost:3001/api/ready
 ```
 
 **Terminal 2 — Cuentas y casos de exposición (una vez por reinicio de escenarios):**

@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { prisma } from "../config/prisma.js";
+import { liveness, readiness } from "../monitoring/readiness.js";
 import { AuthController } from "../controllers/auth.controller.js";
 import { CatalogController } from "../controllers/catalog.controller.js";
 import { ProductController } from "../controllers/product.controller.js";
@@ -12,25 +12,8 @@ import { optionalAuth, requireAuth, requireRole } from "../middlewares/auth.midd
 
 export const apiRouter = Router();
 
-apiRouter.get("/health", async (_req, res, next) => {
-  try {
-    await prisma.$queryRaw`SELECT 1`;
-    const memory = process.memoryUsage();
-
-    res.json({
-      status: "ok",
-      database: "ok",
-      uptimeSeconds: Math.floor(process.uptime()),
-      memory: {
-        rssMb: Math.round(memory.rss / 1024 / 1024),
-        heapUsedMb: Math.round(memory.heapUsed / 1024 / 1024)
-      },
-      timestamp: new Date().toISOString()
-    });
-  } catch (error) {
-    next(error);
-  }
-});
+apiRouter.get("/live", liveness);
+apiRouter.get("/ready", readiness);
 
 apiRouter.post("/auth/register", AuthController.register);
 apiRouter.post("/auth/login", AuthController.login);
@@ -51,7 +34,6 @@ apiRouter.get("/usuarios", requireAuth, requireRole("ADMINISTRADOR"), CatalogCon
 apiRouter.patch("/usuarios/:id", requireAuth, CatalogController.updateUser);
 apiRouter.patch("/usuarios/:id/estado", requireAuth, requireRole("ADMINISTRADOR"), CatalogController.updateUserStatus);
 
-// AUTH: Public catalogue with JWT-aware ownership checks for hidden products.
 apiRouter.post("/imagenes", requireAuth, uploadImage, ImageController.upload);
 apiRouter.get("/imagenes/:filename", ImageController.get);
 
@@ -63,7 +45,7 @@ apiRouter.patch("/productos/:id/ocultar", requireAuth, ProductController.hide);
 apiRouter.patch("/productos/:id/mostrar", requireAuth, ProductController.show);
 
 apiRouter.get("/solicitudes", requireAuth, ExchangeController.listMine);
-// RN-03: Consulta del límite de propuestas antes del envío.
+
 apiRouter.get("/solicitudes/cupo", requireAuth, ExchangeController.pendingRequestCapacity);
 apiRouter.get("/solicitudes/:id", requireAuth, ExchangeController.getRequest);
 apiRouter.post("/solicitudes", requireAuth, ExchangeController.createRequest);

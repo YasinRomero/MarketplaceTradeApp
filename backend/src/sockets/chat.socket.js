@@ -2,6 +2,7 @@ import { ChatModel } from "../models/chat.model.js";
 import { verifyAccessToken } from "../utils/jwt.js";
 import { AuthModel } from "../models/auth.model.js";
 import { logger } from "../utils/logger.js";
+import { socketMetrics } from "../monitoring/socket.metrics.js";
 
 const getToken = (socket) =>
   socket.handshake.auth?.token ||
@@ -18,12 +19,14 @@ export const registerChatSocket = (io) => {
       logger.info({ event: "socket.auth.ok", userId: user.id, socketId: socket.id }, "Authenticated Socket.IO session");
       next();
     } catch {
+      socketMetrics.rejected();
       logger.warn({ event: "socket.auth.failed", socketId: socket.id }, "Socket.IO authentication rejected");
       next(new Error("UNAUTHORIZED"));
     }
   });
 
   io.on("connection", (socket) => {
+    socketMetrics.connected(socket);
     socket.on("chat:join", async ({ conversacionId }, callback = () => {}) => {
       try {
         const conversation = await ChatModel.getConversation(Number(conversacionId));
@@ -36,8 +39,10 @@ export const registerChatSocket = (io) => {
 
         socket.join(`conversation:${conversation.id}`);
         logger.info({ event: "socket.chat.join", conversationId: conversation.id, userId: socket.user.id, socketId: socket.id }, "Joined private conversation");
+        socketMetrics.event("join", true);
         callback({ ok: true });
       } catch (error) {
+        socketMetrics.event("join", false);
         callback({ ok: false, error: error.message });
       }
     });
@@ -63,8 +68,10 @@ export const registerChatSocket = (io) => {
 
         io.to(`conversation:${conversation.id}`).emit("chat:message", message);
         logger.info({ event: "socket.chat.sent", conversationId: conversation.id, messageId: message.id, userId: socket.user.id }, "Message persisted and delivered");
+        socketMetrics.event("send", true);
         callback({ ok: true, message });
       } catch (error) {
+        socketMetrics.event("send", false);
         callback({ ok: false, error: error.message });
       }
     });

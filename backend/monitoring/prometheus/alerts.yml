@@ -1,0 +1,37 @@
+groups:
+  - name: intido
+    rules:
+      - alert: IntidoApiUnavailable
+        expr: up{job="intido-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: INTIDO metrics endpoint unavailable
+
+      - alert: IntidoDatabaseUnavailable
+        expr: intido_database_up{job="intido-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: PostgreSQL connectivity probe failed
+
+      - alert: IntidoHighHttpErrorRate
+        expr: |
+          (sum(rate(intido_http_requests_total{job="intido-api",status_code=~"5.."}[5m])) or vector(0))
+          / clamp_min(sum(rate(intido_http_requests_total{job="intido-api"}[5m])), 0.001) > 0.05
+          and sum(increase(intido_http_requests_total{job="intido-api"}[5m])) >= 20
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: HTTP 5xx rate above 5 percent
+
+      - alert: IntidoHighHttpLatency
+        expr: histogram_quantile(0.95, sum by (le) (rate(intido_http_request_duration_seconds_bucket{job="intido-api"}[5m]))) > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: HTTP p95 latency above one second

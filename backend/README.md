@@ -1,7 +1,7 @@
 # INTIDO — Backend y PostgreSQL (VM A)
 
 Esta carpeta es autónoma: contiene API Express/Socket.IO, esquema Prisma,
-PostgreSQL por Docker Compose y la inicialización de la base de datos.
+PostgreSQL por Docker Compose, inicialización de la base de datos y observabilidad con Prometheus y Grafana.
 **No inicia ni compila el frontend**.
 
 ## Ejecutar en VM A
@@ -9,13 +9,13 @@ PostgreSQL por Docker Compose y la inicialización de la base de datos.
 ```bash
 cd backend
 cp .env.example .env
-# Editar POSTGRES_PASSWORD, JWT_SECRET, CORS_ORIGINS
+# Editar POSTGRES_PASSWORD, JWT_SECRET, CORS_ORIGINS y GRAFANA_ADMIN_PASSWORD
 docker compose up --build -d
 docker compose ps
 docker compose logs -f backend
 ```
 
-La API quedará disponible en `http://IP_VM_A:3001/api/health`.
+La disponibilidad de la API se verifica en `http://IP_VM_A:3001/api/ready`. La comprobación de vida del proceso es `/api/live`. Consulta [la guía de monitoreo](docs/MONITORING.md) para acceder a Grafana.
 
 Configura `CORS_ORIGINS=http://IP_VM_B:8081` con el origen exacto desde el
 que se visita el frontend. Para HTTPS, configura el origen HTTPS.
@@ -27,6 +27,8 @@ PostgreSQL permanece en la red interna de Docker: **no exponer 5432**.
 - `db`: PostgreSQL 16; datos en el volumen persistente `pgdata`.
 - `db-init`: `prisma db push` una vez listo PostgreSQL.
 - `backend`: Express + Prisma + Socket.IO, puerto 3001.
+- `prometheus`: recolección y evaluación de alertas; puerto 9090 local.
+- `grafana`: dashboard provisionado; puerto 3000 local.
 
 El esquema se sincroniza con `prisma db push` porque no hay migraciones
 versionadas en la rama. Recomendado solo para una BD nueva de demo;
