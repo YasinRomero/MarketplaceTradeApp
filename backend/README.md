@@ -10,12 +10,12 @@ PostgreSQL por Docker Compose, inicialización de la base de datos y observabili
 cd backend
 cp .env.example .env
 # Editar POSTGRES_PASSWORD, JWT_SECRET, CORS_ORIGINS y GRAFANA_ADMIN_PASSWORD
-docker compose up --build -d
+docker compose up --build -d --wait
 docker compose ps
 docker compose logs -f backend
 ```
 
-La disponibilidad de la API se verifica en `http://IP_VM_A:3001/api/ready`. La comprobación de vida del proceso es `/api/live`. Consulta [la guía de monitoreo](docs/MONITORING.md) para acceder a Grafana.
+La disponibilidad se comprueba con el healthcheck interno de Docker y se visualiza en Grafana. La API pública no contiene rutas de monitoreo. Prometheus obtiene métricas de `backend:9464/metrics` por la red Docker. Consulta [la guía de monitoreo](docs/MONITORING.md) para acceder al dashboard.
 
 Configura `CORS_ORIGINS=http://IP_VM_B:8081` con el origen exacto desde el
 que se visita el frontend. Para HTTPS, configura el origen HTTPS.

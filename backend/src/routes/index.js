@@ -1,5 +1,4 @@
 import { Router } from "express";
-import { liveness, readiness } from "../monitoring/readiness.js";
 import { AuthController } from "../controllers/auth.controller.js";
 import { CatalogController } from "../controllers/catalog.controller.js";
 import { ProductController } from "../controllers/product.controller.js";
@@ -11,9 +10,6 @@ import { uploadImage } from "../middlewares/image-upload.middleware.js";
 import { optionalAuth, requireAuth, requireRole } from "../middlewares/auth.middleware.js";
 
 export const apiRouter = Router();
-
-apiRouter.get("/live", liveness);
-apiRouter.get("/ready", readiness);
 
 apiRouter.post("/auth/register", AuthController.register);
 apiRouter.post("/auth/login", AuthController.login);

@@ -2,32 +2,34 @@
 
 ## Qué se evidencia
 
-**13 minutos = punto 1 (4 pts) + punto 2 (8 pts)**. El punto 3 (preguntas de evaluación técnica oral, 8 pts) es independiente y el profesor puede preguntarle a cualquier integrante.
+**13 minutos de exposición grupal.** La evaluación oral (8 pts) es independiente. Se priorizan evidencias de arquitectura, funcionalidades, seguridad, WebSockets, métricas de negocio y monitoring.
 
-- **5 RN (RN-01…RN-05)**: exclusivamente mediante las interfaces, un caso normal y otro especial para cada regla.
+- **5 RN (RN-01…RN-05)**: se conservan implementadas y documentadas para la evaluación oral. No tienen bloque específico en los 13 minutos; se arriesgan los 1.5 pts del criterio.
 - **27 funcionalidades (F-01…F-27)**: mediante las interfaces y cambios visibles en sus estados.
 - **Full Stack**: navegador → API Express/Prisma → PostgreSQL, con petición Network y eventos reales `http.request`, `db.query`.
 - **WebSockets**: F-25, dos sesiones en navegadores distintos, eventos Socket.IO `chat:join`, `chat:send`, `chat:message`. Es Socket.IO, **no STOMP**.
 - **Seguridad**: respuesta de login con JWT de demostración, encabezado Authorization, y respuestas HTTP 401 / 403 / 200 según rol; mostrar `jwt.validated` y `role.denied` en logs.
 - **Métricas F-26 y F-27**: gráficas de administración y exclusivamente las consultas SQL del directorio `backend/scripts/` para contrastar las series de seis meses con PostgreSQL.
 
+- **Monitoring**: dashboard Grafana con ocho paneles; independiente de F-26 y F-27.
+
 **No se requiere SQL para RN ni CRUD.** La rúbrica acepta evidencia desde interfaz. En la evaluación oral el docente podría pedir exploración del código y logs, así que hay que conocerlos, aunque esas preguntas no formen parte del cronómetro.
 
 ## Ensayo local: preparación una vez, antes de iniciar cronómetro
 
-Prerequisito: Docker Desktop instalado y en ejecución; Git disponible; puertos locales **3001** (API) y **8081** (web) libres.
+Prerequisito: Docker Desktop instalado y en ejecución; Git disponible; puertos locales **3001** (API), **8081** (web), **3000** (Grafana) y **9090** (Prometheus) libres.
 
-Desde la raíz del repositorio, en la rama `deploy/docker`:
+Desde la raíz del repositorio, en la rama `deploy/grafana`:
 
 ```bash
 git fetch origin
-git switch deploy/docker
-git pull --ff-only origin deploy/docker
+git switch deploy/grafana
+git pull --ff-only origin deploy/grafana
 cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env
 ```
 
-Editar `backend/.env` con `POSTGRES_PASSWORD` y `JWT_SECRET` únicos de la demo y el origen **exacto** `CORS_ORIGINS=http://localhost:8081`. Establecer `EXPO_PUBLIC_API_URL=http://localhost:3001` en `frontend/.env`.
+Editar `backend/.env` con `POSTGRES_PASSWORD`, `JWT_SECRET` y `GRAFANA_ADMIN_PASSWORD` únicos de la demo y el origen **exacto** `CORS_ORIGINS=http://localhost:8081`. Establecer `EXPO_PUBLIC_API_URL=http://localhost:3001` en `frontend/.env`.
 
 **Importante:** usar un PostgreSQL Docker nuevo/exclusivo para estos ensayos. No ejecutar el seed en BD compartida. El seed restablece los registros de ensayo y se niega a hacerlo si existen cuentas ajenas a las 11 direcciones de demostración. Si ya registraste cuentas adicionales durante los ensayos, la protección puede detener el seed: no borres datos útiles; utiliza una base de ensayo exclusiva y descartable.
 
@@ -35,9 +37,9 @@ Editar `backend/.env` con `POSTGRES_PASSWORD` y `JWT_SECRET` únicos de la demo 
 
 ```bash
 cd backend
-docker compose up --build -d
+docker compose up --build -d --wait
 docker compose ps
-curl http://localhost:3001/api/ready
+docker compose exec -T backend node src/monitoring/healthcheck.js
 ```
 
 **Terminal 2 — Cuentas y casos de exposición (una vez por reinicio de escenarios):**
@@ -47,7 +49,7 @@ cd backend
 docker compose run --rm -e INTIDO_DEMO_SEED=YES backend node prisma/seed.js
 ```
 
-La contraseña descartable por defecto es `Demo1234`. El seed se ejecuta ANTES de la exposición y no se vuelve a ejecutar durante los 13 minutos. El seed imprime los IDs de los productos y del chat; anótalos en los enlaces previos al ensayo. RN-01 a RN-05 quedan **a uno o pocos clics** de activar la regla; no deben pre-ejecutarse en la exposición.
+La contraseña descartable por defecto es `Demo1234`. El seed se ejecuta ANTES de la exposición y no se vuelve a ejecutar durante los 13 minutos. El seed imprime los IDs de los productos y del chat; anótalos en los enlaces previos al ensayo. RN-01 a RN-05 quedan preparados para preguntas del docente o ensayos adicionales; no se programan en el cronómetro.
 
 **Terminal 3 — Frontend:**
 
@@ -78,13 +80,15 @@ Luego copiar/pegar **una** consulta completa de:
 
 Ambas presentan **los últimos 6 meses incluyendo meses con total 0**, y sus columnas `periodo` / `total` corresponden a las series mostradas en pantalla.
 
-## Casos preconfigurados en el seed
+## Grafana antes de iniciar
+
+En Azure, abre un túnel SSH a VM A con `ssh -L 3000:127.0.0.1:3000 usuario@IP_VM_A`. En ensayo local no hace falta. Abre http://localhost:3000/d/intido-overview e inicia sesión; navega por el marketplace al menos un minuto antes del cronómetro. Deja dos sesiones de chat abiertas. Consulta [la guía de monitoring](../backend/docs/MONITORING.md).
+
+## Casos preconfigurados en el seed (reserva para preguntas orales)
 
 Correo = `nombre@utp.edu.pe`; contraseña en todas las cuentas = `Demo1234` salvo que se cambie `INTIDO_DEMO_PASSWORD`.
 
-| RN | Dónde entrar | Acción mínima que demuestra la regla |
-|---|---|---|
-| RN | Estado antes de iniciar | Acción durante la exposición | Resultado visible |
+| RN | Estado antes de iniciar | Acción si el docente pregunta | Resultado visible |
 |---|---|---|---|
 | **RN-01 · Sede cercana** | Carlos tiene el libro RN01 y una propuesta NORMAL de Luis; Ana tiene el cuaderno listo | Ana ofrece su cuaderno por el libro; Carlos actualiza Recibidas → Pendientes y busca RN01 | La nueva solicitud figura primero con **SEDE CERCANA** |
 | **RN-02 · Demanda** | Calculadora de Carlos con **2 solicitudes pendientes**, demanda NORMAL. Sofía tiene preparada su mochila | Sofía ofrece su mochila por la calculadora; actualizar Marketplace | El producto pasa a **Alta demanda** al completar 3 pendientes; **no aceptar** la propuesta |
@@ -103,25 +107,26 @@ Correo = `nombre@utp.edu.pe`; contraseña en todas las cuentas = `Demo1234` salv
 | Open | F-25 | Mensajería privada en tiempo real |
 | Aylin | F-26…F-27 | Dos métricas de serie temporal |
 
-La exposición debe pasar por las **27**, aunque varias se agrupen en una sola pantalla; la rúbrica establece mostrar el 100%.
+La rúbrica exige mostrar el 100%. Agrupar acciones en pantallas y preparar estados y pestañas; el tiempo previsto no garantiza acreditar las 27.
 
 ## Tiempos de ensayo
-| Tramo | Responsable | Evidencia |
-|---|---|---|
-| 00:00–00:20 | Equipo | Del asiento a pantalla proyectada |
-| 00:20–00:50 | Yasin | Documentación (SMART, ER, casos/secuencia, cronograma) |
-| 00:50–02:45 | Yasin | Cinco RN mediante interfaces |
-| 02:45–04:05 | Yasin | F-01 a F-10 |
-| 04:05–05:35 | Angelo | F-11 a F-24 |
-| 05:35–07:30 | Angelo | Full Stack: dos VMs EN AZURE, HTTP/logs/BD |
-| 07:30–09:00 | Open | Chat en dos sesiones |
-| 09:00–10:55 | Aylin | JWT y roles |
-| 10:55–12:35 | Aylin | Gráficas + SQL mensual |
-| 12:35–13:00 | Equipo | Reserva |
+
+| Tramo | Evidencia |
+|---|---|
+| 00:00–01:30 | Documentación y arquitectura |
+| 01:30–03:00 | Dos VMs, HTTP y logs de PostgreSQL |
+| 03:00–06:00 | Funcionalidades agrupadas |
+| 06:00–07:30 | JWT y autorización por roles |
+| 07:30–09:00 | WebSockets en dos sesiones |
+| 09:00–11:00 | Métricas F-26 y F-27 y validación SQL |
+| 11:00–12:30 | Monitoring con Grafana |
+| 12:30–13:00 | Cierre y margen |
+
+El bloque de Grafana sigue la demo de 90 segundos de la guía de monitoring. No detener contenedores durante la presentación.
 
 Durante el ensayo local, la pantalla y la API están en la misma computadora, así que **no afirmar que se demuestran dos servidores independientes** hasta usar Azure.
 
 ## El día de clase
-Con VM A + VM B desplegadas y datos sembrados antes: tener abiertas páginas del frontend, DevTools Network, dos sesiones de chat, ventanas/terminales de logs y cliente de SQL; iniciarlo todo antes del cronómetro. Desde «adelante», el equipo se levanta, conecta pantalla, abre la pestaña inicial y expone. **No compilar, instalar ni sembrar en los 13 minutos.**
+Con VM A + VM B desplegadas y datos sembrados antes: tener abiertas páginas del frontend, DevTools Network, dos sesiones de chat, ventanas/terminales de logs, cliente de SQL y dashboard Grafana autenticado con muestras recientes; iniciarlo todo antes del cronómetro. Desde «adelante», el equipo se levanta, conecta pantalla, abre la pestaña inicial y expone. **No compilar, instalar ni sembrar en los 13 minutos.**
 
 Pendiente en la monografía adjunta: diagramas de casos de uso y secuencia marcados como «en borrador». Rectificar también menciones antiguas de RN-04/RN-05 en conclusiones.

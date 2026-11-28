@@ -9,12 +9,12 @@
 | `database.metrics.js` | Consultas Prisma, errores y conectividad PostgreSQL. |
 | `probe.js` | Comprobación compartida de base de datos con límite de espera de 2 s. |
 | `socket.metrics.js` | Conexiones autenticadas, rechazos y resultados del chat. |
-| `readiness.js` | Vida del proceso y disponibilidad para Docker. |
+| `healthcheck.js` | Verificación interna del puerto API y disponibilidad de PostgreSQL para Docker. |
 | `server.js` | Exposición privada de métricas en formato Prometheus. |
 | `monitoring/prometheus` | Scraping, almacenamiento y reglas de alerta. |
 | `monitoring/grafana` | Fuente de datos y dashboard versionados. |
 
-La API REST usa el puerto 3001 y el mismo proceso Node.js escucha en 9464 para métricas. Prometheus consulta `backend:9464/metrics` cada 15 s y Grafana consulta `http://prometheus:9090`. La base de datos permanece en su red privada. El frontend de VM B no cambia. Las métricas de negocio bajo `/api/metricas` siguen siendo independientes.
+La API REST usa el puerto 3001 y el mismo proceso Node.js escucha en 9464 para métricas. Prometheus consulta `backend:9464/metrics` cada 15 s y Grafana consulta `http://prometheus:9090`. No se exponen rutas públicas de health, live ni ready. La base de datos permanece en su red privada. El frontend de VM B no cambia. Las métricas de negocio bajo `/api/metricas` siguen siendo independientes.
 
 ## Despliegue
 
@@ -24,8 +24,7 @@ En VM A, desde `backend/`, configura las variables existentes y agrega una contr
 docker compose config --quiet
 docker compose up --build -d --wait
 docker compose ps
-curl -fsS http://127.0.0.1:3001/api/live
-curl -fsS http://127.0.0.1:3001/api/ready
+docker compose exec -T backend node src/monitoring/healthcheck.js
 docker compose exec -T backend node -e 'fetch("http://127.0.0.1:9464/metrics").then(async r=>{if(!r.ok)throw Error(r.status);console.log(await r.text())})'
 curl -fsS http://127.0.0.1:9090/-/ready
 curl -fsS http://127.0.0.1:3000/api/health
@@ -41,11 +40,11 @@ Abre http://localhost:3000/d/intido-overview e inicia sesión. El dashboard est�
 
 ## Disponibilidad
 
-`GET /api/live` responde 200 si la API puede atender HTTP. `GET /api/ready` responde 200 si PostgreSQL acepta una consulta y 503 si falla o excede 2 s. Sustituyen el antiguo `/api/health`. El scraping continúa durante una caída de PostgreSQL, exponiendo `intido_database_up 0`; el indicador `up` de Prometheus distingue una caída del listener. El límite de espera no cancela la consulta de Prisma: las comprobaciones concurrentes comparten la consulta pendiente para evitar acumulación. Las consultas de la sonda también aparecen en las métricas Prisma.
+El healthcheck interno de Docker comprueba una conexión TCP al puerto de la API y que `/metrics` responda HTTP 200 con `intido_database_up 1`. No requiere rutas públicas adicionales. El scraping continúa durante una caída de PostgreSQL, exponiendo `intido_database_up 0`; el indicador `up` de Prometheus distingue una caída del listener. El límite de espera no cancela la consulta de Prisma: las comprobaciones concurrentes comparten la consulta pendiente para evitar acumulación. Las consultas de la sonda también aparecen en las métricas Prisma.
 
 ## Métricas y alertas
 
-El dashboard muestra disponibilidad, solicitudes por segundo, errores 5xx, percentil p95 por ruta, memoria, CPU, event loop, consultas Prisma y actividad Socket.IO. Las latencias se almacenan en segundos. Los contadores se reinician al reiniciar Node.js; las tasas se calculan con PromQL. Se utilizan rutas parametrizadas, métodos y códigos HTTP, nunca IDs, URLs completas, tokens, correos, SQL ni contenido de mensajes como etiquetas. Las series HTTP aparecen al recibir tráfico. Las métricas HTTP no incluyen sondas ni tráfico Engine.IO; el chat tiene instrumentación independiente.
+El dashboard contiene ocho paneles: backend, PostgreSQL, tiempo de actividad, conexiones WebSocket, CPU de Node.js, memoria residente y heap (en un panel), peticiones HTTP/s y latencia HTTP p95. CPU y memoria son del proceso, no de la VM. El rango inicial es de 15 minutos, refresco de 15 s y tasas sobre el último minuto. Las métricas adicionales y alertas permanecen disponibles en Prometheus. Las latencias se almacenan en segundos. Los contadores se reinician al reiniciar Node.js; las tasas se calculan con PromQL. Se utilizan rutas parametrizadas, métodos y códigos HTTP, nunca IDs, URLs completas, tokens, correos, SQL ni contenido de mensajes como etiquetas. Las series HTTP aparecen al recibir tráfico. Las métricas HTTP no incluyen scraping ni tráfico Engine.IO; el chat tiene instrumentación independiente.
 
 Las reglas de Prometheus detectan API o BD indisponibles durante 1 minuto, errores 5xx mayores al 5 % (mínimo 20 peticiones en 5 min) y p95 mayor a 1 s durante 5 min. Son umbrales iniciales ajustables. Las alertas se evalúan y se visualizan; no se instala Alertmanager ni se envían notificaciones externas.
 
@@ -61,7 +60,21 @@ docker compose exec -T prometheus promtool check rules /etc/prometheus/alerts.ym
 curl -fsS http://127.0.0.1:3001/api/productos
 ```
 
-En una VM de ensayo, detén temporalmente `db` y verifica que `/api/ready` devuelve 503, `/api/live` sigue devolviendo 200 y Prometheus registra `intido_database_up=0`. Reinicia `db` y comprueba la recuperación. No realices esta prueba en producción. Para probar Socket.IO, abre un chat desde la aplicación y comprueba las conexiones y eventos.
+En una VM de ensayo, detén temporalmente `db` y verifica que el healthcheck interno falla, `/metrics` sigue devolviendo 200 y Prometheus registra `intido_database_up=0`. Reinicia `db` y comprueba la recuperación. No realices esta prueba en producción. Para probar Socket.IO, abre un chat desde la aplicación y comprueba las conexiones y eventos.
+
+## Demo de 90 segundos
+
+Antes del cronómetro, abre Grafana con el dashboard autenticado y navega por el marketplace al menos un minuto para generar varias muestras. Deja abiertas dos sesiones de chat. Sin tráfico suficiente el p95 no tiene datos.
+
+| Tiempo | Acción |
+| --- | --- |
+| 15 s | Abrir el dashboard preparado. |
+| 15 s | Explicar prom-client, Prometheus y Grafana como equivalente funcional de la instrumentación y consola gráfica del curso. |
+| 20 s | Mostrar disponibilidad, CPU y memoria. |
+| 30 s | Navegar por el marketplace y observar el tráfico tras el refresco. |
+| 10 s | Explicar p95 y detección de fallos. |
+
+No detener contenedores durante la presentación. El monitoreo técnico no sustituye las dos métricas de negocio F-26 y F-27, que se validan en SQL.
 
 ## Referencias oficiales
 

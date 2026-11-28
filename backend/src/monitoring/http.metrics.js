@@ -14,8 +14,6 @@ const inFlight = gauge("intido_http_requests_in_flight", "HTTP requests in progr
 const aborted = counter("intido_http_requests_aborted_total", "HTTP requests closed before completion");
 
 export const observeHttp = (req, res, next) => {
-  if (req.path === "/api/ready" || req.path === "/api/live") return next();
-
   const started = process.hrtime.bigint();
   inFlight.inc();
 
