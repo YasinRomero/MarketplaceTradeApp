@@ -15,7 +15,7 @@ docker compose ps
 docker compose logs -f backend
 ```
 
-La disponibilidad se comprueba con el healthcheck interno de Docker y se visualiza en Grafana. La API pública no contiene rutas de monitoreo. Prometheus obtiene métricas de `backend:9464/metrics` por la red Docker. Consulta [la guía de monitoreo](docs/MONITORING.md) para acceder al dashboard.
+La disponibilidad se comprueba con el healthcheck interno de Docker y se visualiza en Grafana. La API pública no contiene rutas de monitoreo. Prometheus obtiene métricas de `backend:9464/metrics` por la red Docker. Grafana está disponible en `http://localhost:3000` desde VM A o mediante un túnel SSH.
 
 Configura `CORS_ORIGINS=http://IP_VM_B:8081` con el origen exacto desde el
 que se visita el frontend. Para HTTPS, configura el origen HTTPS.
