@@ -3,8 +3,8 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-intido}
-      POSTGRES_USER: ${POSTGRES_USER:-intido}
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Configura POSTGRES_PASSWORD en .env}
     ports:
       - "5432:5432"
@@ -12,7 +12,7 @@ services:
       - pgdata:/var/lib/postgresql/data
     networks: [private]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-intido} -d ${POSTGRES_DB:-intido}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
       timeout: 3s
       retries: 25
@@ -22,7 +22,7 @@ services:
       context: .
     restart: "no"
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-intido}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-intido}?schema=public
+      DATABASE_URL: ${DATABASE_URL:?Configura DATABASE_URL en .env}
     command: ["sh", "-c", "npx prisma db push"]
     depends_on:
       db:
@@ -34,14 +34,14 @@ services:
       context: .
     restart: unless-stopped
     environment:
-      NODE_ENV: production
-      PORT: "3001"
-      METRICS_HOST: 0.0.0.0
-      METRICS_PORT: "9464"
-      LOG_FORMAT: ${LOG_FORMAT:-pretty}
-      DATABASE_URL: postgresql://${POSTGRES_USER:-intido}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-intido}?schema=public
+      NODE_ENV: ${NODE_ENV}
+      PORT: ${PORT}
+      METRICS_HOST: ${METRICS_HOST}
+      METRICS_PORT: ${METRICS_PORT}
+      LOG_FORMAT: ${LOG_FORMAT}
+      DATABASE_URL: ${DATABASE_URL:?Configura DATABASE_URL en .env}
       JWT_SECRET: ${JWT_SECRET:?Configura JWT_SECRET en .env}
-      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-8h}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN}
       CORS_ORIGINS: ${CORS_ORIGINS:?Configura el origen de VM B en .env}
     ports:
       - "3001:3001"
@@ -77,10 +77,10 @@ services:
     image: grafana/grafana:13.2.7
     restart: unless-stopped
     environment:
-      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Configura GRAFANA_ADMIN_PASSWORD en .env}
-      GF_USERS_ALLOW_SIGN_UP: "false"
-      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "${GF_USERS_ALLOW_SIGN_UP}"
+      GF_AUTH_ANONYMOUS_ENABLED: "${GF_AUTH_ANONYMOUS_ENABLED}"
     volumes:
       - grafana_data:/var/lib/grafana
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
