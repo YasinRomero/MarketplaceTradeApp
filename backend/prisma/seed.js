@@ -8,41 +8,53 @@ const people = [
   ["Valeria", "Castro", "valeria"], ["Diego", "Ramírez", "diego"],
   ["Camila", "Rojas", "camila"], ["Sebastián", "Flores", "sebastian"]
 ];
-const photos = [
-  "https://images.pexels.com/photos/17135528/pexels-photo-17135528/free-photo-of-open-book-on-table.jpeg?auto=compress&w=800",
-  "https://images.pexels.com/photos/2905238/pexels-photo-2905238.jpeg?auto=compress&w=800",
-  "https://images.pexels.com/photos/3747281/pexels-photo-3747281.jpeg?auto=compress&w=800",
-  "https://images.pexels.com/photos/7718850/pexels-photo-7718850.jpeg?auto=compress&w=800"
-];
+const photos = [17135528,2905238,3747281,7718850,19403330,14976127,8447618,8251036,14152831,27911168,32063097,27618082,32063096,18269634,5192327,8716200,33533736,7395291,5905437,9403819,5538632,16400143,6958563,15422285].map(id => `https://images.pexels.com/photos/${id}/pexels-photo-${id}.jpeg?auto=compress&w=800`);
 // Fotografías ilustrativas del catálogo original de Pexels.
 const catalog = [
-  ["Libro de cálculo diferencial", "Con ejercicios resueltos y apuntes. Busco material de programación.", 0, 0],
-  ["Mochila universitaria negra", "Compartimentos amplios y cierres en buen estado.", 1, 1],
-  ["Manual de técnicas de estudio", "Incluye métodos de organización para el semestre.", 0, 2],
-  ["Cuaderno cuadriculado", "Sin utilizar, ideal para ejercicios de matemática.", 1, 3],
-  ["Libro de álgebra lineal", "Material de consulta con ejemplos y ejercicios.", 0, 0],
-  ["Mochila para clases", "Ligera y cómoda para llevar libros.", 1, 1],
-  ["Guía de lectura académica", "Material para mejorar la comprensión de textos.", 0, 2],
-  ["Cuaderno de apuntes", "Hojas limpias y tapa resistente.", 1, 3],
-  ["Libro de estadística básica", "Contiene ejemplos de probabilidad.", 0, 0],
-  ["Mochila de uso diario", "Espacio para útiles y una botella.", 1, 1],
-  ["Libro de metodología de investigación", "Útil para preparar trabajos universitarios.", 0, 2],
-  ["Cuaderno para laboratorio", "Disponible para intercambio por material de estudio.", 1, 3],
-  ["Libro de física general", "Ejercicios de mecánica y movimiento.", 0, 0],
-  ["Mochila con bolsillos", "En buen estado, práctica para el campus.", 1, 1],
-  ["Guía de comunicación escrita", "Ejemplos de redacción y organización de ideas.", 0, 2],
-  ["Cuaderno de dibujo", "Para esquemas y apuntes de clase.", 1, 3],
-  ["Libro de matemática discreta", "Material de apoyo para informática.", 0, 0],
-  ["Mochila para biblioteca", "Cómoda para transportar material académico.", 1, 1],
-  ["Libro de introducción a la economía", "Conceptos básicos y ejercicios de repaso.", 0, 2],
-  ["Cuaderno universitario", "Disponible para cambiar por un libro.", 1, 3],
-  ["Libro de programación básica", "Conceptos de algoritmos y resolución de problemas.", 0, 0],
-  ["Mochila para el semestre", "Con espacio para cuadernos y accesorios.", 1, 1],
-  ["Libro de gestión de proyectos", "Material de consulta para trabajos en equipo.", 0, 2],
-  ["Cuaderno de planificación", "Para organizar entregas y horarios.", 1, 3]
+  ["Libro de cálculo diferencial", "Con ejercicios resueltos y apuntes. Busco material de programación.", 0],
+  ["Mochila universitaria negra", "Compartimentos amplios y cierres en buen estado.", 1],
+  ["Manual de técnicas de estudio", "Incluye métodos de organización para el semestre.", 0],
+  ["Cuaderno cuadriculado", "Sin utilizar, ideal para ejercicios de matemática.", 1],
+  ["Libro de álgebra lineal", "Material de consulta con ejemplos y ejercicios.", 0],
+  ["Mochila para clases", "Ligera y cómoda para llevar libros.", 1],
+  ["Guía de lectura académica", "Material para mejorar la comprensión de textos.", 0],
+  ["Cuaderno de apuntes", "Hojas limpias y tapa resistente.", 1],
+  ["Libro de estadística básica", "Contiene ejemplos de probabilidad.", 0],
+  ["Mochila de uso diario", "Espacio para útiles y una botella.", 1],
+  ["Libro de metodología de investigación", "Útil para preparar trabajos universitarios.", 0],
+  ["Cuaderno para laboratorio", "Disponible para intercambio por material de estudio.", 1],
+  ["Libro de física general", "Ejercicios de mecánica y movimiento.", 0],
+  ["Mochila con bolsillos", "En buen estado, práctica para el campus.", 1],
+  ["Guía de comunicación escrita", "Ejemplos de redacción y organización de ideas.", 0],
+  ["Cuaderno de dibujo", "Para esquemas y apuntes de clase.", 1],
+  ["Libro de matemática discreta", "Material de apoyo para informática.", 0],
+  ["Mochila para biblioteca", "Cómoda para transportar material académico.", 1],
+  ["Libro de introducción a la economía", "Conceptos básicos y ejercicios de repaso.", 0],
+  ["Cuaderno universitario", "Disponible para cambiar por un libro.", 1],
+  ["Libro de programación básica", "Conceptos de algoritmos y resolución de problemas.", 0],
+  ["Mochila para el semestre", "Con espacio para cuadernos y accesorios.", 1],
+  ["Libro de gestión de proyectos", "Material de consulta para trabajos en equipo.", 0],
+  ["Cuaderno de planificación", "Para organizar entregas y horarios.", 1]
 ];
 
 async function main() {
+  if (photos.length !== catalog.length || new Set(photos).size !== catalog.length)
+    throw new Error("Cada producto requiere una fotografía única.");
+  if (process.argv.includes("--photos-only")) {
+    const updated = await db.$transaction(async tx => {
+      let count = 0;
+      for (const [i, [titulo]] of catalog.entries()) {
+        const product = await tx.producto.findFirst({ where: { titulo, usuario: { correo: people[Math.floor(i / 4)][2] + "@utp.edu.pe" } } });
+        if (!product) continue;
+        await tx.productoImagen.deleteMany({ where: { productoId: product.id } });
+        await tx.productoImagen.create({ data: { productoId: product.id, url: photos[i], orden: 1 } });
+        count++;
+      }
+      return count;
+    }, { timeout: 120000 });
+    console.log(JSON.stringify({ ok: true, productosActualizados: updated }));
+    return;
+  }
   if (process.env.INTIDO_DEMO_SEED !== "YES" || process.env.INTIDO_RESET_DATA !== "YES")
     throw new Error("Se requiere INTIDO_DEMO_SEED=YES e INTIDO_RESET_DATA=YES. Se eliminarán todos los registros.");
   const password = process.env.INTIDO_DEMO_PASSWORD;
@@ -63,12 +75,12 @@ async function main() {
     for (const [i, [nombres, apellidos, key]] of people.entries())
       users.push(await tx.usuario.create({ data: { nombres, apellidos, correo: key + "@utp.edu.pe", sedeId: campuses[i % 2].id, contrasenaHash: hash } }));
     const products = [];
-    for (const [i, [titulo, descripcion, category, photo]] of catalog.entries()) {
+    for (const [i, [titulo, descripcion, category]] of catalog.entries()) {
       const owner = users[Math.floor(i / 4)];
       products.push(await tx.producto.create({ data: {
         titulo, descripcion, usuarioId: owner.id, sedeId: owner.sedeId, categoriaId: categories[category].id,
         estado: [0,1,2,4,5,8].includes(i) ? "RESERVADO" : "DISPONIBLE",
-        imagenes: { create: [{ url: photos[photo], orden: 1 }] }
+        imagenes: { create: [{ url: photos[i], orden: 1 }] }
       } }));
     }
     // Cada intercambio vincula productos de propietarios diferentes.
