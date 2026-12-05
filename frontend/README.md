@@ -1,52 +1,114 @@
-# INTIDO — Frontend (VM B)
+# INTIDO Frontend
 
-Esta carpeta contiene el frontend **Expo Web y Expo móvil (Android/iOS)**. La imagen Docker publica solamente la versión web; para las funciones nativas APF3 se requiere ejecutar la aplicación en Android/iOS.
-No requiere iniciar backend ni PostgreSQL localmente.
+Cliente multiplataforma desarrollado con Expo SDK 58, React Native 0.88, React 19 y TypeScript. Comparte pantallas y lógica entre web y dispositivos móviles, con navegación mediante Expo Router.
 
-## Ejecutar en VM B
+## Instalación y configuración
+
+Desde la raíz del repositorio:
 
 ```bash
 cd frontend
-cp .env.example .env
-# Editar EXPO_PUBLIC_API_URL=http://IP_VM_A:3001
+npm install
+```
+
+Crear un archivo `.env` en esta carpeta:
+
+```dotenv
+EXPO_PUBLIC_API_URL=https://intido-mobile-api.onrender.com
+```
+
+| Variable | Uso |
+| --- | --- |
+| `EXPO_PUBLIC_API_URL` | Origen HTTP(S) del backend, sin necesidad de añadir `/api`. |
+
+Para un servidor local, utilizar `http://localhost:3001` en web, `http://10.0.2.2:3001` en el emulador Android estándar o la IP LAN del equipo servidor en un teléfono físico. Las variables EXPO_PUBLIC se incorporan al bundle y no deben contener secretos.
+
+## Ejecución
+
+```bash
+npm start
+npm run web
+npm run android
+npm run ios
+```
+
+Ejecutar el comando correspondiente a la plataforma deseada. Android requiere un emulador o dispositivo compatible; iOS Simulator requiere macOS y Xcode. Expo Go sirve para desarrollo cuando su SDK y módulos son compatibles; el APK propio es la referencia para probar la configuración nativa.
+
+## Arquitectura del cliente
+
+| Ruta | Responsabilidad |
+| --- | --- |
+| `src/app/` | Rutas, navegación, autenticación, marketplace, publicaciones, solicitudes, chat y administración. |
+| `src/components/` | Componentes reutilizables, iconos y secciones de pantalla. |
+| `src/stores/` | Sesión, catálogos y filtros mediante Zustand. |
+| `src/hooks/` | Lógica de búsqueda y marketplace. |
+| `src/lib/` | Cliente REST, URL de API, carga de imágenes, JWT, logging y notificaciones. |
+| `src/schemas/` | Esquemas de validación y tipos de dominio. |
+| `src/theme/` | Colores, tipografía, espaciado y diseño adaptable. |
+
+El cliente REST incorpora el token Bearer cuando existe una sesión y gestiona respuestas no autorizadas. El layout restaura la sesión, carga catálogos y fuentes e inicializa el puente de notificaciones. Socket.IO se utiliza para el chat y los eventos dirigidos al usuario autenticado.
+
+## Funciones nativas
+
+- Cámara y galería: Expo Image Picker solicita permisos al utilizar la función y envía imágenes a la API.
+- Notificaciones: Expo Notifications presenta avisos locales generados a partir de eventos Socket.IO. El receptor debe mantener una sesión conectada; no hay push remoto con la aplicación terminada.
+- Persistencia de sesión: AsyncStorage y Zustand.
+- Permisos Android declarados: cámara y notificaciones.
+
+## Icono e identidad visual
+
+El recurso compartido es `assets/images/intido-logo.png`. En `app.json` se utiliza como icono general, icono Android e iOS, favicon web e imagen de inicio. El icono Android se configura como icono convencional, sin las capas adaptativas de Expo.
+
+El PNG actual mide 512 × 512 píxeles. Para futuras versiones se recomienda un original cuadrado de 1024 × 1024, sin esquinas redondeadas incorporadas y con fondo opaco para el icono iOS. Si se requieren iconos adaptativos o temáticos Android, preparar capas específicas con márgenes seguros y transparencia donde corresponda.
+
+Los cambios de icono y splash requieren generar un nuevo binario para comprobarlos en el launcher.
+
+## Compilación con EAS
+
+El proyecto ya está vinculado a EAS mediante `extra.eas.projectId` en `app.json`. Conservar el proyecto y las credenciales existentes.
+
+| Configuración | Valor |
+| --- | --- |
+| Nombre | INTIDO - Marketplace |
+| Versión | 1.0.0 |
+| Identificador Android | com.yasinromero.intido |
+| Perfil | preview |
+| Distribución | internal |
+| Formato Android | APK |
+| API | https://intido-mobile-api.onrender.com |
+
+Antes de compilar:
+
+```bash
+npx expo-doctor
+npx expo install --check
+npx tsc --noEmit
+npm run lint
+npx eas whoami
+```
+
+Revisar los diagnósticos antes de distribuir. El perfil conserva `EAS_NO_FROZEN_LOCKFILE=1` de la configuración utilizada anteriormente; no sustituye la revisión del lockfile. Los errores de TypeScript y lint pueden no impedir que Metro genere un bundle, pero deben revisarse.
+
+```bash
+npx eas login
+npx eas build --platform android --profile preview
+```
+
+Al terminar, descargar e instalar el APK desde el enlace de EAS. Verificar inicio de sesión, catálogo, cámara, publicación, solicitudes, chat y notificaciones con dos cuentas conectadas. Comprobar también el icono en el launcher y el splash en un arranque en frío.
+
+## Despliegue web
+
+```bash
+npx expo export --platform web
+```
+
+El resultado se genera en `dist/`. Para servirlo con Nginx mediante Docker, configurar `.env` con la URL pública del backend y ejecutar:
+
+```bash
 docker compose up --build -d
-docker compose ps
 docker compose logs -f frontend
 ```
 
-Abre `http://IP_VM_B:8081`. Nginx sirve el bundle web compilado por Expo.
+El servicio web escucha en el puerto 8081 del host. La URL de API se incorpora durante el build; reconstruir si cambia. El backend debe permitir el origen web exacto mediante CORS. Docker no genera un APK.
 
-**Importante:** `EXPO_PUBLIC_API_URL` se integra en el JS en la etapa Docker build.
-Utiliza la IP o dominio de **VM A**, alcanzable desde el navegador.
-No uses `localhost:3001` al visitar VM B desde otra computadora.
-Si cambia la URL, reconstruye: `docker compose up --build -d`.
-
-En VM A, el backend debe tener `CORS_ORIGINS=http://IP_VM_B:8081`
-(o el origen HTTP(S) exacto que abra el navegador).
-Para acceder con HTTPS, sirve también la API por HTTPS/WSS.
-
-## Puertos
-
-- 8081/TCP (publicado): sitio web.
-- REST y Socket.IO: navegador -> VM A, puerto 3001/TCP.
-- Ningún servicio de base de datos ni API corre en VM B.
-
-## Docker
-
-- `Dockerfile`: build Expo y Nginx multi-stage.
-- `docker-compose.yml`: **solo frontend**.
-- `.env.example`: URL del backend.
-
-Para desarrollo sin Docker: `npm install && npm run web`.
-El script frontend no invoca ni depende de `../backend`.
-
-## Versión móvil — APF3 (`deploy/mobile`)
-
-Desde la raíz de `frontend/`, ejecutar `npm install` y `npx expo start --clear`. Configurar `EXPO_PUBLIC_API_URL` con la IP LAN alcanzable desde el teléfono o emulador. En Android físico `localhost` **no** apunta al servidor de desarrollo.
-
-- Cámara: en **Publicar producto**, usar `Tomar fotografía` para solicitar permiso y capturar; la imagen se envía a `POST /api/imagenes`.
-- Notificaciones: aceptar el permiso tras iniciar sesión. Desde **Mi perfil → Configurar notificaciones** se puede reintentar o acceder a los ajustes si se bloqueó.
-- Demostración: con dos cuentas en dos dispositivos o emuladores, mantener la app receptora abierta y crear una solicitud o mensaje desde la otra cuenta.
-- Estas son **notificaciones locales activadas por Socket.IO**, no push remoto con la app terminada.
-
-**Guía APF3, pruebas y límites:** [docs/APF3_MOBILE.md](../docs/APF3_MOBILE.md). Hay que regenerar `package-lock.json` mediante `npm install` antes de usar `npm ci`; el lockfile original de la rama base ya estaba desincronizado. Las comprobaciones `npx tsc --noEmit` y `npm run lint` se ejecutan localmente antes de la presentación.
+[Documentación del backend](../backend/README.md).

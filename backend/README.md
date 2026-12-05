@@ -1,78 +1,165 @@
-# INTIDO — Backend y PostgreSQL (VM A)
+# INTIDO Backend
 
-Esta carpeta es autónoma: contiene API Express/Socket.IO, esquema Prisma,
-PostgreSQL por Docker Compose y la inicialización de la base de datos.
-**No inicia ni compila el frontend**.
+API REST y servidor Socket.IO para autenticación, catálogo, publicaciones, intercambios, conversaciones y administración. Utiliza Express 5, Prisma 6 y PostgreSQL con una organización por rutas, controladores y modelos.
 
-## Ejecutar en VM A
+## Instalación local
+
+Requisitos: Node.js 22 (base del Dockerfile), npm y una instancia PostgreSQL accesible.
 
 ```bash
 cd backend
-cp .env.example .env
-# Editar POSTGRES_PASSWORD, JWT_SECRET, CORS_ORIGINS
+npm install
+```
+
+Crear `.env` en esta carpeta y sustituir los valores de ejemplo:
+
+```dotenv
+NODE_ENV=development
+PORT=3001
+DATABASE_URL=postgresql://usuario:clave@localhost:5432/intido?schema=public
+JWT_SECRET=REEMPLAZAR_POR_SECRETO_ALEATORIO_LARGO
+JWT_EXPIRES_IN=8h
+CORS_ORIGINS=http://localhost:8081
+LOG_FORMAT=pretty
+```
+
+| Variable | Descripción |
+| --- | --- |
+| `DATABASE_URL` | Cadena de conexión PostgreSQL; incluir TLS cuando el proveedor lo requiera. |
+| `JWT_SECRET` | Secreto de firma de al menos 24 caracteres; se recomienda uno aleatorio de 32 o más. |
+| `JWT_EXPIRES_IN` | Vigencia del token; por defecto 8h. |
+| `PORT` | Puerto HTTP, por defecto 3001. |
+| `CORS_ORIGINS` | Orígenes web permitidos, separados por comas. |
+| `NODE_ENV` | development, test o production. |
+| `LOG_FORMAT` | pretty o json. |
+
+Preparar una base nueva:
+
+```bash
+npx prisma generate
+npx prisma db push
+npm run dev
+```
+
+Para ejecución sin recarga automática: `npm start`. La rama no incluye migraciones versionadas; no ejecutar `db push` sobre datos reales sin revisar cambios y realizar una copia de seguridad.
+
+```bash
+curl http://localhost:3001/api/health
+```
+
+El endpoint comprueba la conexión a PostgreSQL y devuelve estado, tiempo de actividad, memoria y fecha.
+
+## Arquitectura
+
+```text
+src/
+  app.js          Express y middlewares
+  server.js       Servidor HTTP y Socket.IO
+  config/         Entorno y Prisma
+  routes/         Endpoints REST
+  controllers/    Validación y coordinación
+  models/         Persistencia y lógica de dominio
+  middlewares/    Autenticación, roles, auditoría y errores
+  sockets/        Chat y eventos de marketplace
+  utils/          JWT, logging y utilidades
+prisma/
+  schema.prisma   Modelo relacional
+  seed.js         Datos de prueba
+bucket/           Archivos de imágenes
+scripts/          Consultas SQL de métricas
+```
+
+## API REST
+
+Todos los endpoints tienen el prefijo `/api`. Las operaciones protegidas requieren `Authorization: Bearer <token>`.
+
+| Método | Ruta | Función |
+| --- | --- | --- |
+| GET | /health | Estado del servicio y base de datos |
+| POST | /auth/register, /auth/login | Registro e inicio de sesión |
+| GET, PATCH | /auth/me | Consultar y actualizar perfil |
+| GET | /sedes, /categorias | Catálogos |
+| POST, PATCH | /sedes, /categorias (PATCH con ID) | Administración de catálogos |
+| GET | /usuarios | Listado administrativo |
+| PATCH | /usuarios/:id, /usuarios/:id/estado | Actualización y estado |
+| GET | /productos, /productos/:id | Catálogo y detalle |
+| POST, PUT | /productos (POST), /productos/:id (PUT) | Crear y editar publicación |
+| PATCH | /productos/:id/ocultar, /productos/:id/mostrar | Visibilidad |
+| POST | /imagenes | Carga de fotografía autenticada |
+| GET | /imagenes/:filename | Recuperar imagen |
+| GET | /solicitudes, /solicitudes/cupo, /solicitudes/:id | Solicitudes y cupo |
+| POST | /solicitudes | Proponer intercambio |
+| PATCH | /solicitudes/:id/estado | Responder solicitud |
+| PATCH | /intercambios/:id/cancelar, /intercambios/:id/confirmar | Gestionar intercambio |
+| GET | /conversaciones/:id | Consultar conversación |
+| GET | /metricas/publicaciones, /metricas/intercambios-finalizados | Métricas administrativas |
+
+Las rutas administrativas verifican el rol ADMINISTRADOR cuando corresponde. Los controladores y modelos aplican las reglas de propiedad y participación. La carga de imágenes utiliza multipart/form-data con el campo `image`, un archivo de hasta 5 MiB y formatos JPEG, PNG, WebP o GIF.
+
+## Base de datos
+
+| Modelos | Responsabilidad |
+| --- | --- |
+| Usuario, Sede, Categoria | Identidad, roles y catálogos |
+| Producto, ProductoAtributo, ProductoImagen | Publicaciones y recursos |
+| SolicitudIntercambio, Intercambio | Propuestas, estados y confirmaciones |
+| Conversacion, Mensaje | Chat persistente |
+
+Para inspeccionar una base de desarrollo: `npm run prisma:studio`.
+
+El seed opcional crea cuentas y escenarios de prueba. Ejecutarlo solo en una base aislada y con una contraseña temporal propia:
+
+```bash
+INTIDO_DEMO_SEED=YES INTIDO_DEMO_PASSWORD='CambiarClaveTemporal' node prisma/seed.js
+```
+
+En PowerShell, establecer ambas variables mediante `$env:INTIDO_DEMO_SEED` y `$env:INTIDO_DEMO_PASSWORD` antes de ejecutar Node. El seed no restablece los escenarios modificados por los usuarios.
+
+## Socket.IO
+
+La conexión requiere JWT en `handshake.auth.token` o en la cabecera Authorization. El servidor comprueba que el usuario esté activo y lo incorpora a su sala privada.
+
+| Evento | Dirección | Uso |
+| --- | --- | --- |
+| chat:join | Cliente a servidor | Unirse a una conversación autorizada |
+| chat:send | Cliente a servidor | Persistir y enviar mensaje |
+| chat:message | Servidor a cliente | Entregar mensaje a la sala |
+| marketplace:notification | Servidor a cliente | Avisar al usuario conectado |
+
+Los mensajes se guardan en PostgreSQL. Los avisos de marketplace no son push remoto ni garantizan entrega a clientes desconectados.
+
+## Despliegue en Render
+
+Configurar un servicio Node con directorio raíz `backend`, acceso a PostgreSQL y las variables de entorno anteriores. La URL utilizada por el perfil móvil es `https://intido-mobile-api.onrender.com`.
+
+| Ajuste | Valor recomendado |
+| --- | --- |
+| Build command | npm install --include=dev && npx prisma generate |
+| Start command | npm start |
+| Health check path | /api/health |
+| NODE_ENV | production |
+| LOG_FORMAT | json |
+
+Preparar el esquema de una base nueva por separado antes de iniciar el servicio. Render puede proporcionar PORT automáticamente. Configurar CORS con los orígenes web reales. El almacenamiento de imágenes es local en `bucket/`; utilizar almacenamiento persistente o un servicio de objetos antes de depender de esas imágenes en producción. Un sistema de archivos efímero puede perderlas al redesplegar.
+
+## Docker
+
+Para ejecutar API y PostgreSQL juntos, copiar `.env.example` a `.env` y configurar POSTGRES_PASSWORD, JWT_SECRET y CORS_ORIGINS.
+
+```bash
 docker compose up --build -d
 docker compose ps
 docker compose logs -f backend
 ```
 
-La API quedará disponible en `http://IP_VM_A:3001/api/health`.
+Compose inicia PostgreSQL 16, sincroniza el esquema mediante db-init y publica la API en el puerto 3001. PostgreSQL permanece en una red privada. El volumen pgdata conserva la base y el montaje bucket conserva las imágenes. No ejecutar `docker compose down -v` si se quieren conservar los datos.
 
-Configura `CORS_ORIGINS=http://IP_VM_B:8081` con el origen exacto desde el
-que se visita el frontend. Para HTTPS, configura el origen HTTPS.
-El navegador necesita conexión al 3001/TCP de VM A para REST y WebSockets.
-PostgreSQL permanece en la red interna de Docker: **no exponer 5432**.
+## Seguridad y diagnóstico
 
-## Servicios
+- No confirmar secretos, archivos .env ni credenciales en Git.
+- Usar HTTPS y restringir CORS a los orígenes web autorizados.
+- JWT, bcryptjs, Helmet y validación de entradas forman parte de la implementación.
+- Correlacionar solicitudes con los logs de Pino mediante X-Request-ID.
+- Revisar permisos, almacenamiento y copias de seguridad antes de distribuir la aplicación.
 
-- `db`: PostgreSQL 16; datos en el volumen persistente `pgdata`.
-- `db-init`: `prisma db push` una vez listo PostgreSQL.
-- `backend`: Express + Prisma + Socket.IO, puerto 3001.
-
-El esquema se sincroniza con `prisma db push` porque no hay migraciones
-versionadas en la rama. Recomendado solo para una BD nueva de demo;
-nunca ejecutar sobre una base de datos de producción con información real
-sin copia de seguridad y migraciones revisadas.
-
-## Datos académicos APF3 (solo deploy/mobile)
-
-El seed `prisma/seed.js` crea dos cuentas, cuatro productos, una solicitud
-aceptada, un intercambio activo y un chat vacío. No borra ni sobrescribe
-registros existentes y se puede ejecutar dos veces sin duplicar los suyos.
-Solo debe usarse en una base desechable distinta de la base de Azure.
-
-Después de `npx prisma db push`, ejecutar:
-
-```bash
-INTIDO_DEMO_SEED=YES INTIDO_DEMO_PASSWORD='ClaveDemoTemporal123!' node prisma/seed.js
-```
-
-Cuentas de demostración: `ana.demo@utp.edu.pe` y `luis.demo@utp.edu.pe`.
-Ambas usan la clave indicada en `INTIDO_DEMO_PASSWORD`. Debe guardarse
-fuera de Git y cambiarse para cada demostración. Si se cambian o eliminan
-los escenarios desde la app, volver a ejecutar el seed NO los restaura.
-
-Las imágenes iniciales son URLs de Pexels, no archivos en `/app/bucket`.
-Para evidenciar cámara, permisos y notificaciones hace falta operar Expo Go
-en Android. Instrucciones y fuentes en `docs/APF3_MOBILE.md`.
-
-## Comprobación de la rúbrica
-
-```bash
-hostname
-ip -br a
-docker compose ps
-docker compose logs -f backend
-```
-
-En el navegador del frontend (VM B), abre Network y busca una solicitud a
-`http://IP_VM_A:3001/api/productos`. Comprueba su `X-Request-ID` con los
-logs de Pino en VM A. Demuestra JWT y autorización por roles, los mensajes
-Socket.IO y las consultas PostgreSQL; las dos métricas de negocio usan
-datos reales del backend y se visualizan desde el panel de administración.
-
-## Seguridad y persistencia
-
-- Establece secretos reales en `.env` y nunca súbelos a Git.
-- No uses `docker compose down -v` si deseas conservar PostgreSQL.
-- El puerto 3001 debe ser accesible desde el navegador que usará la demo.
-- Cloudflare R2 solo tiene variables preparadas, sin cliente activo.
+[Documentación del frontend](../frontend/README.md).
