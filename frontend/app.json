@@ -16,10 +16,7 @@
 		"android": {
 			"icon": "./assets/images/intido-logo.png",
 			"predictiveBackGestureEnabled": false,
-			"permissions": [
-				"android.permission.CAMERA",
-				"android.permission.POST_NOTIFICATIONS"
-			],
+			"permissions": ["android.permission.CAMERA", "android.permission.POST_NOTIFICATIONS"],
 			"package": "com.yasinromero.intido"
 		},
 		"web": {
@@ -31,7 +28,7 @@
 			[
 				"expo-splash-screen",
 				{
-					"backgroundColor": "#208AEF",
+					"backgroundColor": "#FFFFFF",
 					"image": "./assets/images/intido-logo.png",
 					"imageWidth": 76
 				}
