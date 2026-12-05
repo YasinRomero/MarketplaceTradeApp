@@ -57,8 +57,7 @@ async function main() {
   }
   if (process.env.INTIDO_DEMO_SEED !== "YES" || process.env.INTIDO_RESET_DATA !== "YES")
     throw new Error("Se requiere INTIDO_DEMO_SEED=YES e INTIDO_RESET_DATA=YES. Se eliminarán todos los registros.");
-  const password = process.env.INTIDO_DEMO_PASSWORD;
-  if (!password || password.length < 8) throw new Error("Define INTIDO_DEMO_PASSWORD (mínimo 8 caracteres).");
+  const password = "Demo1234";
   const hash = await bcrypt.hash(password, 12);
   const counts = await db.$transaction(async (tx) => {
     // Orden inverso de dependencias; no elimina tablas ni reinicia IDs.
