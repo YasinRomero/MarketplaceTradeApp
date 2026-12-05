@@ -1,235 +1,102 @@
-/**
- * INTIDO - seed mínimo de la rúbrica APF3 (Android / Expo Go).
- * - Cámara y permisos se prueban en el dispositivo, no en el seed.
- * - Notificaciones se prueban creando una solicitud/mandando un mensaje real.
- * - Errores, logging y UX se evidencian con pruebas manuales.
- *
- * 2 usuarios, 4 productos, 1 solicitud aceptada, 1 intercambio y 1 chat.
- * Idempotente: NO elimina ni sobrescribe registros existentes.
- * Usar exclusivamente con una BD desechable, nunca con la VM de Azure.
- */
+import "dotenv/config";
 import bcrypt from "bcryptjs";
 import { PrismaClient } from "@prisma/client";
 
 const db = new PrismaClient();
-const PREFIX = "[APF3]";
-const USERS = [
-  { key: "ana", correo: "ana@utp.edu.pe", nombres: "Ana", apellidos: "Demo", sede: "Lima Centro" },
-  { key: "luis", correo: "luis@utp.edu.pe", nombres: "Luis", apellidos: "Demo", sede: "Lima Norte" }
+const people = [
+  ["Ana", "Torres", "ana"], ["Luis", "Mendoza", "luis"],
+  ["Valeria", "Castro", "valeria"], ["Diego", "Ramírez", "diego"],
+  ["Camila", "Rojas", "camila"], ["Sebastián", "Flores", "sebastian"]
 ];
-
-// Pexels: URL directas de fotografías gratuitas, sin dependencia de /app/bucket.
-// Fuentes y licencia: docs/APF3_MOBILE.md
-const PHOTOS = Object.freeze({
-  book: "https://images.pexels.com/photos/17135528/pexels-photo-17135528/free-photo-of-open-book-on-table.jpeg?auto=compress&w=800",
-  backpack: "https://images.pexels.com/photos/2905238/pexels-photo-2905238.jpeg?auto=compress&w=800",
-  study: "https://images.pexels.com/photos/3747281/pexels-photo-3747281.jpeg?auto=compress&w=800",
-  notebook: "https://images.pexels.com/photos/7718850/pexels-photo-7718850.jpeg?auto=compress&w=800"
-});
-
-const PRODUCTS = [
-  { key: "book", owner: "ana", category: "Libros", state: "DISPONIBLE", title: "Libro universitario", photo: PHOTOS.book },
-  { key: "backpack", owner: "luis", category: "Accesorios", state: "DISPONIBLE", title: "Mochila universitaria", photo: PHOTOS.backpack },
-  { key: "chatBook", owner: "ana", category: "Libros", state: "RESERVADO", title: "Libro para chat de prueba", photo: PHOTOS.study },
-  { key: "chatNotebook", owner: "luis", category: "Accesorios", state: "RESERVADO", title: "Cuaderno para chat de prueba", photo: PHOTOS.notebook }
+const photos = [
+  "https://images.pexels.com/photos/17135528/pexels-photo-17135528/free-photo-of-open-book-on-table.jpeg?auto=compress&w=800",
+  "https://images.pexels.com/photos/2905238/pexels-photo-2905238.jpeg?auto=compress&w=800",
+  "https://images.pexels.com/photos/3747281/pexels-photo-3747281.jpeg?auto=compress&w=800",
+  "https://images.pexels.com/photos/7718850/pexels-photo-7718850.jpeg?auto=compress&w=800"
 ];
-
-// Repara únicamente los textos APF3 creados con la antigua codificación
-// incorrecta. No modifica contraseñas, imágenes, solicitudes ni mensajes.
-const LEGACY_ENCODING = [
-  ["\u00c3\u00a1", "á"],
-  ["\u00c3\u00a9", "é"],
-  ["\u00c3\u00ad", "í"],
-  ["\u00c3\u00b3", "ó"],
-  ["\u00c3\u00ba", "ú"],
-  ["\u00c3\u00b1", "ñ"]
+// Fotografías ilustrativas del catálogo original de Pexels.
+const catalog = [
+  ["Libro de cálculo diferencial", "Con ejercicios resueltos y apuntes. Busco material de programación.", 0, 0],
+  ["Mochila universitaria negra", "Compartimentos amplios y cierres en buen estado.", 1, 1],
+  ["Manual de técnicas de estudio", "Incluye métodos de organización para el semestre.", 0, 2],
+  ["Cuaderno cuadriculado", "Sin utilizar, ideal para ejercicios de matemática.", 1, 3],
+  ["Libro de álgebra lineal", "Material de consulta con ejemplos y ejercicios.", 0, 0],
+  ["Mochila para clases", "Ligera y cómoda para llevar libros.", 1, 1],
+  ["Guía de lectura académica", "Material para mejorar la comprensión de textos.", 0, 2],
+  ["Cuaderno de apuntes", "Hojas limpias y tapa resistente.", 1, 3],
+  ["Libro de estadística básica", "Contiene ejemplos de probabilidad.", 0, 0],
+  ["Mochila de uso diario", "Espacio para útiles y una botella.", 1, 1],
+  ["Libro de metodología de investigación", "Útil para preparar trabajos universitarios.", 0, 2],
+  ["Cuaderno para laboratorio", "Disponible para intercambio por material de estudio.", 1, 3],
+  ["Libro de física general", "Ejercicios de mecánica y movimiento.", 0, 0],
+  ["Mochila con bolsillos", "En buen estado, práctica para el campus.", 1, 1],
+  ["Guía de comunicación escrita", "Ejemplos de redacción y organización de ideas.", 0, 2],
+  ["Cuaderno de dibujo", "Para esquemas y apuntes de clase.", 1, 3],
+  ["Libro de matemática discreta", "Material de apoyo para informática.", 0, 0],
+  ["Mochila para biblioteca", "Cómoda para transportar material académico.", 1, 1],
+  ["Libro de introducción a la economía", "Conceptos básicos y ejercicios de repaso.", 0, 2],
+  ["Cuaderno universitario", "Disponible para cambiar por un libro.", 1, 3],
+  ["Libro de programación básica", "Conceptos de algoritmos y resolución de problemas.", 0, 0],
+  ["Mochila para el semestre", "Con espacio para cuadernos y accesorios.", 1, 1],
+  ["Libro de gestión de proyectos", "Material de consulta para trabajos en equipo.", 0, 2],
+  ["Cuaderno de planificación", "Para organizar entregas y horarios.", 1, 3]
 ];
-function repairLegacyText(value) {
-  if (typeof value !== "string") return value;
-  return LEGACY_ENCODING.reduce((text, [incorrect, correct]) => text.split(incorrect).join(correct), value);
-}
-
-
-function getPassword() {
-  if (process.env.INTIDO_DEMO_SEED !== "YES") {
-    throw new Error("Seed no autorizado: establece INTIDO_DEMO_SEED=YES.");
-  }
-  const password = process.env.INTIDO_DEMO_PASSWORD;
-  if (!password || password.length < 8) {
-    throw new Error("Establece INTIDO_DEMO_PASSWORD con 8 caracteres o más.");
-  }
-  return password;
-}
-
-async function ensureUser(item, campusId, hash) {
-  const existing = await db.usuario.findUnique({ where: { correo: item.correo } });
-  if (existing) {
-    console.info("[APF3] Cuenta existente, conservada: " + item.correo);
-    return existing;
-  }
-  return db.usuario.create({
-    data: {
-      correo: item.correo,
-      nombres: item.nombres,
-      apellidos: item.apellidos,
-      sedeId: campusId,
-      contrasenaHash: hash,
-      rol: "USUARIO",
-      estaActivo: true
-    }
-  });
-}
-
-async function ensureProduct(item, users, categories) {
-  const title = PREFIX + " " + item.title;
-  const owner = users[item.owner];
-  const existing = await db.producto.findFirst({
-    where: { usuarioId: owner.id, titulo: title },
-    orderBy: { id: "asc" }
-  });
-  if (existing) {
-    const repairedDescription = repairLegacyText(existing.descripcion);
-    if (repairedDescription !== existing.descripcion) {
-      await db.producto.update({
-        where: { id: existing.id },
-        data: { descripcion: repairedDescription }
-      });
-    }
-    await db.productoAtributo.updateMany({
-      where: { productoId: existing.id, nombre: "Uso", valor: "Demostraci\u00c3\u00b3n APF3" },
-      data: { valor: "Demostración APF3" }
-    });
-    console.info("[APF3] Producto existente, conservado: " + existing.id);
-    return existing;
-  }
-  return db.producto.create({
-    data: {
-      usuarioId: owner.id,
-      sedeId: owner.sedeId,
-      categoriaId: categories[item.category].id,
-      titulo: title,
-      descripcion: "Artículo ficticio para demostración académica APF3. " + item.title + ". Fotografía ilustrativa.",
-      estado: item.state,
-      estaVisible: true,
-      soloMismaCategoria: false,
-      imagenes: { create: [{ url: item.photo, orden: 1 }] },
-      atributos: { create: [{ nombre: "Uso", valor: "Demostración APF3" }] }
-    }
-  });
-}
-
-async function ensureChat(users, products) {
-  const owner = users.ana, asker = users.luis;
-  const target = products.chatBook, offer = products.chatNotebook;
-  let request = await db.solicitudIntercambio.findFirst({
-    where: {
-      usuarioSolicitanteId: asker.id,
-      productoSolicitadoId: target.id,
-      productoOfrecidoId: offer.id
-    },
-    orderBy: { id: "asc" }
-  });
-  if (!request) {
-    request = await db.solicitudIntercambio.create({
-      data: {
-        usuarioSolicitanteId: asker.id,
-        productoSolicitadoId: target.id,
-        productoOfrecidoId: offer.id,
-        estado: "ACEPTADA",
-        prioridad: "NORMAL"
-      }
-    });
-  }
-  let exchange = await db.intercambio.findUnique({
-    where: { solicitudIntercambioId: request.id }
-  });
-  if (!exchange) {
-    exchange = await db.intercambio.create({
-      data: {
-        solicitudIntercambioId: request.id,
-        propietarioId: owner.id,
-        solicitanteId: asker.id,
-        sedePropietarioId: owner.sedeId,
-        sedeSolicitanteId: asker.sedeId,
-        estado: "ACTIVO"
-      }
-    });
-  }
-  const conversation = await db.conversacion.upsert({
-    where: { intercambioId: exchange.id },
-    update: {},
-    create: { intercambioId: exchange.id }
-  });
-  return { request, exchange, conversation };
-}
 
 async function main() {
-  const password = getPassword();
-  const campuses = {};
-  for (const name of ["Lima Centro", "Lima Norte"]) {
-    const campus = await db.sede.upsert({
-      where: { nombre: name },
-      update: {},
-      create: { nombre: name, direccion: "Lima, Perú", estaActivo: true }
-    });
-    const repairedAddress = repairLegacyText(campus.direccion);
-    campuses[name] = repairedAddress !== campus.direccion
-      ? await db.sede.update({ where: { id: campus.id }, data: { direccion: repairedAddress } })
-      : campus;
-  }
-  const categories = {};
-  for (const [name, description] of [
-    ["Libros", "Libros y material académico"],
-    ["Accesorios", "Mochilas y útiles personales"],
-    ["Electrónica", "Electrónica: tres fotografías requeridas"]
-  ]) {
-    // Reutilizar la categoría ya creada con nombre corrupto, sin duplicarla.
-    if (name === "Electrónica") {
-      const oldCategory = await db.categoria.findUnique({ where: { nombre: "Electr\u00c3\u00b3nica" } });
-      const correctCategory = await db.categoria.findUnique({ where: { nombre: name } });
-      if (oldCategory && !correctCategory) {
-        await db.categoria.update({ where: { id: oldCategory.id }, data: { nombre: name } });
-      }
-    }
-    const category = await db.categoria.upsert({
-      where: { nombre: name },
-      update: {},
-      create: { nombre: name, descripcion: description, estaActivo: true }
-    });
-    const repairedDescription = repairLegacyText(category.descripcion);
-    categories[name] = repairedDescription !== category.descripcion
-      ? await db.categoria.update({ where: { id: category.id }, data: { descripcion: repairedDescription } })
-      : category;
-  }
+  if (process.env.INTIDO_DEMO_SEED !== "YES" || process.env.INTIDO_RESET_DATA !== "YES")
+    throw new Error("Se requiere INTIDO_DEMO_SEED=YES e INTIDO_RESET_DATA=YES. Se eliminarán todos los registros.");
+  const password = process.env.INTIDO_DEMO_PASSWORD;
+  if (!password || password.length < 8) throw new Error("Define INTIDO_DEMO_PASSWORD (mínimo 8 caracteres).");
   const hash = await bcrypt.hash(password, 12);
-  const users = {};
-  for (const item of USERS) {
-    users[item.key] = await ensureUser(item, campuses[item.sede].id, hash);
-  }
-  const products = {};
-  for (const item of PRODUCTS) {
-    products[item.key] = await ensureProduct(item, users, categories);
-  }
-  const chat = await ensureChat(users, products);
-  // Sin contraseñas en logs; seed no simula mensajes ni notificaciones.
-  console.log(JSON.stringify({
-    ok: true,
-    tipo: "APF3",
-    cuentas: USERS.map((item) => item.correo),
-    productos: Object.fromEntries(PRODUCTS.map((item) => [item.key, products[item.key].id])),
-    chat: {
-      solicitudId: chat.request.id,
-      intercambioId: chat.exchange.id,
-      conversacionId: chat.conversation.id
-    },
-    instrucciones: "Probar cámara en Expo Go, solicitud nueva Luis -> Ana, aceptación Ana -> Luis y mensajes reales en el chat."
-  }, null, 2));
+  const counts = await db.$transaction(async (tx) => {
+    // Orden inverso de dependencias; no elimina tablas ni reinicia IDs.
+    for (const model of ["mensaje", "conversacion", "intercambio", "solicitudIntercambio",
+      "productoImagen", "productoAtributo", "producto", "usuario", "categoria", "sede"])
+      await tx[model].deleteMany();
+    const campuses = [];
+    for (const nombre of ["Lima Centro", "Lima Norte"])
+      campuses.push(await tx.sede.create({ data: { nombre, direccion: "Lima, Perú" } }));
+    const categories = [];
+    for (const [nombre, descripcion] of [["Libros", "Libros y material académico"], ["Accesorios", "Mochilas y útiles personales"], ["Electrónica", "Dispositivos y accesorios electrónicos"]])
+      categories.push(await tx.categoria.create({ data: { nombre, descripcion } }));
+    const users = [];
+    for (const [i, [nombres, apellidos, key]] of people.entries())
+      users.push(await tx.usuario.create({ data: { nombres, apellidos, correo: key + "@utp.edu.pe", sedeId: campuses[i % 2].id, contrasenaHash: hash } }));
+    const products = [];
+    for (const [i, [titulo, descripcion, category, photo]] of catalog.entries()) {
+      const owner = users[Math.floor(i / 4)];
+      products.push(await tx.producto.create({ data: {
+        titulo, descripcion, usuarioId: owner.id, sedeId: owner.sedeId, categoriaId: categories[category].id,
+        estado: [0,1,2,4,5,8].includes(i) ? "RESERVADO" : "DISPONIBLE",
+        imagenes: { create: [{ url: photos[photo], orden: 1 }] }
+      } }));
+    }
+    // Cada intercambio vincula productos de propietarios diferentes.
+    const pairs = [[0,4],[1,5],[2,8],[6,12],[7,16],[9,20],[10,17],[11,21]];
+    for (const [i, [targetIndex, offerIndex]] of pairs.entries()) {
+      const target = products[targetIndex], offer = products[offerIndex];
+      const request = await tx.solicitudIntercambio.create({ data: {
+        usuarioSolicitanteId: offer.usuarioId, productoSolicitadoId: target.id, productoOfrecidoId: offer.id,
+        estado: i < 3 ? "ACEPTADA" : "PENDIENTE"
+      } });
+      if (i >= 3) continue;
+      const exchange = await tx.intercambio.create({ data: {
+        solicitudIntercambioId: request.id, propietarioId: target.usuarioId, solicitanteId: offer.usuarioId,
+        sedePropietarioId: target.sedeId, sedeSolicitanteId: offer.sedeId, estado: "ACTIVO"
+      } });
+      const chat = await tx.conversacion.create({ data: { intercambioId: exchange.id } });
+      const messages = [
+        [offer.usuarioId, "Hola, gracias por aceptar el intercambio."],
+        [target.usuarioId, "¡Hola! Tengo el artículo listo. ¿Cuándo puedes acercarte?"],
+        [offer.usuarioId, "Mañana después de clases me queda bien."],
+        [target.usuarioId, "Perfecto, podemos coordinar en la entrada de la biblioteca."],
+        [offer.usuarioId, "De acuerdo, te escribo cuando llegue."]
+      ];
+      for (const [j, [autorId, contenido]] of messages.entries())
+        await tx.mensaje.create({ data: { conversacionId: chat.id, autorId, contenido, creadoEn: new Date(Date.now() - (5-j)*60000) } });
+    }
+    return { usuarios: await tx.usuario.count(), productos: await tx.producto.count(), solicitudes: await tx.solicitudIntercambio.count(), intercambios: await tx.intercambio.count(), mensajes: await tx.mensaje.count() };
+  }, { timeout: 120000 });
+  console.log(JSON.stringify({ ok: true, ...counts }, null, 2));
 }
-
-main()
-  .catch((error) => {
-    console.error("[APF3] No se pudieron preparar los datos:", error);
-    process.exitCode = 1;
-  })
-  .finally(async () => { await db.$disconnect(); });
-
+main().catch(error => { console.error("No se pudieron preparar los datos:", error); process.exitCode = 1; }).finally(() => db.$disconnect());
